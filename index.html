@@ -1432,9 +1432,12 @@ function ghHeaders(write=false) {
 }
 
 async function readRoom(code) {
-  // Use raw URL for fast reads (no auth, cached CDN but adds cache-bust)
+  // Always use GitHub API with cache-bust to avoid stale reads
   try {
-    const r = await fetch(GH_API + code + '.json', {headers: ghHeaders()});
+    const bust = '?t=' + Date.now();
+    const r = await fetch(GH_API + code + '.json' + bust, {
+      headers: {...ghHeaders(), 'Cache-Control': 'no-cache'}
+    });
     if(!r.ok) return null;
     const d = await r.json();
     const raw = atob(d.content.replace(/\n/g,''));
