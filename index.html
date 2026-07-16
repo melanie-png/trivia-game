@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trivia Game</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #1a1a2e; color: #eee; min-height: 100vh; display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 16px 0; }
+  .screen { display: none; width: 100%; max-width: 720px; padding: 24px; }
+  .screen.active { display: block; }
+  h1 { font-size: 2.2rem; color: #e94560; text-align: center; margin-bottom: 8px; }
+  h2 { font-size: 1.4rem; color: #e94560; margin-bottom: 16px; text-align: center; }
+  p.sub { text-align: center; color: #aaa; margin-bottom: 28px; font-size: 0.95rem; }
+  .card { background: #16213e; border-radius: 16px; padding: 24px; margin-bottom: 16px; }
+  .mode-btns, .diff-btns { display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+  .mode-btn, .diff-btn { flex: 1; min-width: 100px; padding: 14px 10px; border-radius: 12px; border: 2px solid #e94560; background: transparent; color: #eee; font-size: 0.95rem; cursor: pointer; transition: all 0.2s; text-align: center; }
+  .mode-btn:hover, .mode-btn.selected, .diff-btn:hover, .diff-btn.selected { background: #e94560; color: #fff; }
+  .diff-btn.easy { border-color: #27ae60; } .diff-btn.easy:hover, .diff-btn.easy.selected { background: #27ae60; border-color: #27ae60; }
+  .diff-btn.medium { border-color: #f5a623; } .diff-btn.medium:hover, .diff-btn.medium.selected { background: #f5a623; border-color: #f5a623; color: #1a1a2e; }
+  .diff-btn.hard { border-color: #e94560; } .diff-btn.hard:hover, .diff-btn.hard.selected { background: #e94560; border-color: #e94560; }
+  .diff-btn.mixed { border-color: #9b59b6; } .diff-btn.mixed:hover, .diff-btn.mixed.selected { background: #9b59b6; border-color: #9b59b6; }
+  .categories-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 20px; }
+  .cat-btn { padding: 11px 6px; border-radius: 10px; border: 2px solid #0f3460; background: #0f3460; color: #eee; font-size: 0.78rem; cursor: pointer; transition: all 0.2s; text-align: center; }
+  .cat-btn:hover, .cat-btn.selected { border-color: #e94560; background: #e94560; }
+  .cat-btn.random { border-color: #f5a623; background: #f5a623; color: #1a1a2e; font-weight: 700; }
+  label { display: block; color: #aaa; font-size: 0.85rem; margin-bottom: 6px; margin-top: 12px; }
+  input[type="text"], input[type="number"] { width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid #0f3460; background: #0f3460; color: #eee; font-size: 1rem; }
+  .player-row { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
+  .player-row input { flex: 1; }
+  .remove-btn { background: #e94560; border: none; color: #fff; border-radius: 6px; padding: 8px 12px; cursor: pointer; }
+  .add-btn { background: transparent; border: 1px dashed #e94560; color: #e94560; border-radius: 8px; padding: 8px 16px; cursor: pointer; font-size: 0.85rem; margin-top: 4px; }
+  .btn { display: block; width: 100%; padding: 15px; border-radius: 12px; border: none; background: #e94560; color: #fff; font-size: 1.05rem; font-weight: 700; cursor: pointer; margin-top: 16px; transition: opacity 0.2s; -webkit-tap-highlight-color: transparent; }
+  button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .btn:hover { opacity: 0.88; }
+  .btn.secondary { background: #0f3460; }
+  /* Game */
+  .game-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 8px; }
+  .category-tag { background: #e94560; color: #fff; padding: 4px 12px; border-radius: 20px; font-size: 0.75rem; font-weight: 700; }
+  .diff-tag { padding: 4px 12px; border-radius: 20px; font-size: 0.72rem; font-weight: 700; }
+  .diff-tag.easy { background: #27ae60; color: #fff; }
+  .diff-tag.medium { background: #f5a623; color: #1a1a2e; }
+  .diff-tag.hard { background: #e94560; color: #fff; }
+  .progress { color: #aaa; font-size: 0.88rem; }
+  .current-player { background: #f5a623; color: #1a1a2e; padding: 4px 12px; border-radius: 20px; font-size: 0.82rem; font-weight: 700; }
+  .timer-bar-wrap { background: #0f3460; border-radius: 10px; height: 10px; margin-bottom: 20px; overflow: hidden; }
+  .timer-bar { height: 100%; border-radius: 10px; background: #e94560; transition: width 0.5s linear, background 0.5s; }
+  .timer-text { text-align: center; font-size: 1.9rem; font-weight: 700; color: #e94560; margin-bottom: 6px; }
+  .question-text { font-size: 1.18rem; text-align: center; margin-bottom: 24px; line-height: 1.5; min-height: 56px; }
+  .answers { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+  @media (max-width: 480px) { .answers { grid-template-columns: 1fr; } .game-header { gap: 6px; } .categories-grid { grid-template-columns: repeat(2, 1fr); } }
+  .answer-btn { padding: 15px; border-radius: 12px; border: 2px solid #0f3460; background: #0f3460; color: #eee; font-size: 0.92rem; cursor: pointer; transition: all 0.2s; text-align: left; line-height: 1.4; }
+  .answer-btn:hover:not(:disabled) { border-color: #e94560; }
+  .answer-btn.correct { background: #27ae60; border-color: #27ae60; color: #fff; }
+  .answer-btn.wrong { background: #c0392b; border-color: #c0392b; color: #fff; }
+  .answer-btn.reveal { background: #27ae60; border-color: #27ae60; color: #fff; }
+  .answer-btn:disabled { cursor: default; }
+  .lives { display: flex; gap: 5px; font-size: 1.2rem; }
+  .pause-btn { background: #0f3460; border: 2px solid #e94560; color: #eee; border-radius: 8px; padding: 4px 14px; font-size: 0.82rem; cursor: pointer; }
+  .pause-btn:hover { background: #e94560; }
+  .pause-overlay { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.75); z-index:100; align-items:center; justify-content:center; flex-direction:column; }
+  .pause-overlay.active { display:flex; }
+  .pause-box { background:#16213e; border-radius:16px; padding:40px 50px; text-align:center; }
+  .pause-box h2 { color:#e94560; font-size:1.8rem; margin-bottom:20px; }
+  .scoreboard-mini { display: flex; gap: 10px; flex-wrap: wrap; }
+  .score-chip { background: #0f3460; border-radius: 8px; padding: 4px 12px; font-size: 0.82rem; }
+  .score-chip span { color: #e94560; font-weight: 700; }
+  /* Results */
+  .final-score { font-size: 2.8rem; font-weight: 900; color: #e94560; text-align: center; margin: 14px 0 4px; }
+  .final-label { text-align: center; color: #aaa; margin-bottom: 20px; }
+  .leaderboard { list-style: none; }
+  .leaderboard li { display: flex; justify-content: space-between; padding: 11px 14px; border-radius: 10px; background: #0f3460; margin-bottom: 8px; }
+  .leaderboard li:first-child { background: #f5a623; color: #1a1a2e; font-weight: 700; }
+  .leaderboard li .pts { font-weight: 700; }
+  .answer-review { margin-top: 16px; }
+  .review-item { padding: 11px; border-radius: 10px; background: #0f3460; margin-bottom: 8px; font-size: 0.88rem; }
+  .review-item.wrong-ans { border-left: 4px solid #e94560; }
+  .review-q { color: #aaa; margin-bottom: 4px; }
+  .review-a { color: #27ae60; }
+  .review-yours { color: #e94560; }
+  .section-label { font-size: 0.78rem; color: #aaa; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.05em; }
+
+  /* Tournament */
+  .round-intro { text-align:center; padding: 60px 20px; }
+  .round-intro h2 { font-size: 2rem; margin-bottom: 12px; }
+  .round-intro p { color: #aaa; font-size: 1rem; }
+  #tournament-progress-bar { background: #0f3460; border-radius: 10px; padding: 10px 16px; margin-bottom: 14px; display:flex; justify-content:space-between; align-items:center; font-size:0.8rem; }
+  #t-correct-label { color: #f5a623; font-weight:700; }
+  .round-result { text-align:center; padding: 40px 20px; }
+  .round-result .rr-icon { font-size: 4rem; margin-bottom: 16px; }
+  .round-result h2 { font-size: 1.8rem; margin-bottom: 8px; }
+  .round-result p { color: #aaa; margin-bottom: 8px; }
+  .champion-screen { text-align:center; padding: 40px 20px; position:relative; }
+  #confetti-canvas { position:fixed; top:0; left:0; pointer-events:none; z-index:999; }
+  .trophy { font-size: 5rem; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+
+<!-- SETUP SCREEN -->
+<div class="screen active" id="setup-screen">
+  <h1>🎯 Trivia</h1>
+  <p class="sub">Pick your mode, difficulty and category</p>
+
+  <div class="card">
+    <div class="section-label">Mode</div>
+    <div class="mode-btns">
+      <button class="mode-btn selected" id="solo-btn" onclick="selectMode('solo')">👤 Solo</button>
+      <button class="mode-btn" id="multi-btn" onclick="selectMode('multi')">👥 Multiplayer</button>
+    </div>
+    <div id="solo-setup">
+      <label>Your name</label>
+      <input type="text" id="solo-name" placeholder="Enter your name" value="Mel">
+    </div>
+    <div id="multi-setup" style="display:none;">
+      <label>Players</label>
+      <div id="player-list">
+        <div class="player-row"><input type="text" placeholder="Player 1" value="Mel"><button class="remove-btn" onclick="removePlayer(this)">✕</button></div>
+        <div class="player-row"><input type="text" placeholder="Player 2" value="Peter"><button class="remove-btn" onclick="removePlayer(this)">✕</button></div>
+      </div>
+      <button class="add-btn" onclick="addPlayer()">+ Add player</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-label">Difficulty (for normal mode)</div>
+    <div class="diff-btns">
+      <button class="diff-btn mixed selected" data-diff="mixed" onclick="selectDiff(this)">🎲 Mixed</button>
+      <button class="diff-btn easy" data-diff="easy" onclick="selectDiff(this)">🟢 Easy</button>
+      <button class="diff-btn medium" data-diff="medium" onclick="selectDiff(this)">🟡 Medium</button>
+      <button class="diff-btn hard" data-diff="hard" onclick="selectDiff(this)">🔴 Hard</button>
+    </div>
+    <p style="color:#777;font-size:0.78rem;margin-top:4px;">Timer: 15s per question across all levels</p>
+  </div>
+
+  <div class="card">
+    <div class="section-label">Category</div>
+    <div class="categories-grid">
+      <button class="cat-btn random selected" data-cat="random" onclick="selectCat(this)">🎲 Random Mix</button>
+      <button class="cat-btn" data-cat="flags" onclick="selectCat(this)">🏳️ Flags</button>
+      <button class="cat-btn" data-cat="capitals" onclick="selectCat(this)">🏛️ Capitals</button>
+      <button class="cat-btn" data-cat="geography" onclick="selectCat(this)">🌍 Geography</button>
+      <button class="cat-btn" data-cat="food" onclick="selectCat(this)">🍕 Food</button>
+      <button class="cat-btn" data-cat="popculture" onclick="selectCat(this)">🎬 Pop Culture</button>
+      <button class="cat-btn" data-cat="logos" onclick="selectCat(this)">🏷️ Logos</button>
+      <button class="cat-btn" data-cat="languages" onclick="selectCat(this)">🗣️ Languages</button>
+      <button class="cat-btn" data-cat="business" onclick="selectCat(this)">💼 Business</button>
+      <button class="cat-btn" data-cat="history" onclick="selectCat(this)">📜 History</button>
+      <button class="cat-btn" data-cat="famouspeople" onclick="selectCat(this)">⭐ Famous People</button>
+      <button class="cat-btn" data-cat="general" onclick="selectCat(this)">🧠 General</button>
+    </div>
+    <label>Number of questions (normal mode)</label>
+    <input type="number" id="num-questions" value="10" min="5" max="30">
+  </div>
+
+  <button class="btn" onclick="startGame()">▶ Start Game</button>
+  <button class="btn" onclick="startTournament()" style="margin-top:10px;background:linear-gradient(135deg,#f5a623,#e94560);">🏆 Start Tournament (Easy → Medium → Hard)</button>
+</div>
+<!-- ROUND INTRO SCREEN -->
+<div class="screen" id="round-intro-screen">
+  <div class="round-intro">
+    <h2 id="round-intro-title">Round 1 — Easy</h2>
+    <p id="round-intro-sub">Score 7 or more to advance</p>
+    <p style="color:#555;margin-top:20px;font-size:0.85rem;">Starting in a moment...</p>
+  </div>
+</div>
+
+<!-- ROUND RESULT SCREEN -->
+<div class="screen" id="round-result-screen">
+  <div class="round-result card">
+    <div class="rr-icon" id="rr-icon">✅</div>
+    <h2 id="rr-title"></h2>
+    <p id="rr-sub"></p>
+    <p id="rr-total" style="color:#e94560;font-weight:700;margin-top:12px;"></p>
+    <button class="btn" id="rr-btn" onclick="goHome()" style="margin-top:20px;">Back to Menu</button>
+  </div>
+</div>
+
+<!-- CHAMPION SCREEN -->
+<div class="screen" id="champion-screen">
+  <canvas id="confetti-canvas"></canvas>
+  <div class="champion-screen card">
+    <div class="trophy">🏆</div>
+    <h1 style="color:#f5a623;">Champion!</h1>
+    <p id="champ-name" style="color:#f5a623;font-size:1.2rem;font-weight:700;margin:6px 0;"></p>
+    <p style="color:#aaa;margin:4px 0 4px;">Conquered all three rounds</p>
+    <div class="final-score" id="champ-score"></div>
+    <p style="color:#aaa;font-size:0.85rem;">total tournament points</p>
+    <button class="btn" onclick="goHome()" style="margin-top:24px;">Play Again</button>
+  </div>
+</div>
+
+<!-- GAME SCREEN -->
+<div class="screen" id="game-screen">
+  <div id="tournament-progress-bar" style="display:none;">
+    <span id="t-round-label"></span>
+    <span id="t-correct-label"></span>
+  </div>
+  <div class="game-header">
+    <span class="category-tag" id="cat-label"></span>
+    <span class="diff-tag" id="diff-tag"></span>
+    <span class="progress" id="progress-label"></span>
+    <div class="lives" id="lives-display"></div>
+    <button class="pause-btn" onclick="togglePause()" id="pause-btn">⏸ Pause</button>
+  </div>
+  <div id="multiplayer-bar" style="display:none;margin-bottom:12px;">
+    <div class="scoreboard-mini" id="score-chips"></div>
+    <div style="margin-top:8px;"><span class="current-player" id="current-player-label"></span></div>
+  </div>
+  <div class="timer-text" id="timer-text">15</div>
+  <div class="timer-bar-wrap"><div class="timer-bar" id="timer-bar" style="width:100%"></div></div>
+  <div class="card">
+    <div class="question-text" id="question-text"></div>
+    <div class="answers" id="answers"></div>
+  </div>
+</div>
+<!-- RESULTS SCREEN -->
+<div class="screen" id="results-screen">
+  <h1>Round Complete!</h1>
+  <div id="results-content"></div>
+  <button class="btn" onclick="playAgain()">Play Again</button>
+  <button class="btn secondary" onclick="goHome()" style="margin-top:10px;">Change Settings</button>
+</div>
+<script>
+
+const QUESTIONS = {
+flags:[
+  // EASY
+  {q:"Which country's flag features a red circle on a white background?",a:"Japan",opts:["Japan","South Korea","Bangladesh","Georgia"],d:"easy"},
+  {q:"The flag of which country features a maple leaf?",a:"Canada",opts:["Canada","Australia","New Zealand","Ireland"],d:"easy"},
+  {q:"Which country has a flag with a cedar tree on it?",a:"Lebanon",opts:["Lebanon","Syria","Jordan","Iraq"],d:"easy"},
+  {q:"Which country's flag is red, white and blue with stars and stripes?",a:"USA",opts:["USA","France","UK","Australia"],d:"easy"},
+  {q:"Which flag has a golden star on a red background?",a:"China",opts:["China","Vietnam","Morocco","Turkey"],d:"easy"},
+  {q:"Which car brand has four interlocking rings? Its home country's flag is black, red and gold.",a:"Audi",opts:["Audi","BMW","Mercedes","Volkswagen"],d:"easy"},
+  {q:"The Union Jack is the flag of which country?",a:"United Kingdom",opts:["United Kingdom","Australia","Canada","New Zealand"],d:"easy"},
+  {q:"Which country's flag is all green with a white crescent and star?",a:"Pakistan",opts:["Pakistan","Saudi Arabia","Algeria","Libya"],d:"easy"},
+  {q:"What colour is the cross on the Swiss flag?",a:"White",opts:["White","Red","Gold","Silver"],d:"easy"},
+  {q:"The Tricolore — blue, white and red — is the flag of which country?",a:"France",opts:["France","Italy","Ireland","Netherlands"],d:"easy"},
+  // MEDIUM
+  {q:"Which African country has a flag with green, yellow and red AND a black star?",a:"Ghana",opts:["Ghana","Ethiopia","Senegal","Guinea"],d:"medium"},
+  {q:"Which country's flag was entirely plain green with no design from 1977 to 2011?",a:"Libya",opts:["Libya","Saudi Arabia","Pakistan","Mauritania"],d:"medium"},
+  {q:"The crescent moon and star appear on the flag of which country?",a:"Turkey",opts:["Turkey","Malaysia","Algeria","Egypt"],d:"medium"},
+  {q:"Which European country has a flag with a horizontal red and white stripe plus a coat of arms?",a:"Croatia",opts:["Croatia","Serbia","Montenegro","North Macedonia"],d:"medium"},
+  {q:"Which country's flag features the Union Jack in its top-left corner?",a:"Australia",opts:["Australia","Brazil","Mexico","Argentina"],d:"medium"},
+  {q:"Which Scandinavian flag is a red background with a white cross?",a:"Denmark",opts:["Denmark","Norway","Sweden","Finland"],d:"medium"},
+  {q:"What is unusual about Nepal's flag compared to all other national flags?",a:"It is not rectangular",opts:["It is not rectangular","It has no colour","It has no design","It is circular"],d:"medium"},
+  {q:"Which country has a horizontal blue and white striped flag with a sun in the centre?",a:"Argentina",opts:["Argentina","Uruguay","Greece","Israel"],d:"medium"},
+  {q:"Which country's flag features a bald eagle holding a snake?",a:"Mexico",opts:["Mexico","USA","Bolivia","Ecuador"],d:"medium"},
+  {q:"The flag of which country has a dragon on it?",a:"Bhutan",opts:["Bhutan","Nepal","Sri Lanka","Cambodia"],d:"medium"},
+  // HARD
+  {q:"Which country's flag features the Southern Cross constellation AND a Union Jack?",a:"New Zealand",opts:["New Zealand","Australia","Fiji","Tuvalu"],d:"hard"},
+  {q:"How many points does the star on the Moroccan flag have?",a:"5",opts:["5","6","8","4"],d:"hard"},
+  {q:"Which country has a flag with a golden AK-47 on it?",a:"Mozambique",opts:["Mozambique","Angola","Zimbabwe","Uganda"],d:"hard"},
+  {q:"The flag of which country features a harp?",a:"Ireland",opts:["Ireland","Scotland","Wales","Isle of Man"],d:"hard"},
+  {q:"Which Caribbean country has a flag featuring a bird of paradise?",a:"Papua New Guinea",opts:["Papua New Guinea","Trinidad and Tobago","Jamaica","Barbados"],d:"hard"},
+  {q:"Which is the only country with a national flag that is not a quadrilateral?",a:"Nepal",opts:["Nepal","Switzerland","Vatican City","Bhutan"],d:"hard"},
+  {q:"Which country's flag has the most colours?",a:"Belize",opts:["Belize","South Africa","Seychelles","Central African Republic"],d:"hard"},
+  {q:"The flag of which country features a Kalashnikov, a hoe and a book?",a:"Mozambique",opts:["Mozambique","Angola","Congo","Sudan"],d:"hard"},
+  {q:"Which Central Asian country has a sun with 40 rays on its flag?",a:"Kyrgyzstan",opts:["Kyrgyzstan","Kazakhstan","Tajikistan","Uzbekistan"],d:"hard"},
+  {q:"Which country's flag is split diagonally into black and red halves with a golden condor?",a:"Albania",opts:["Albania","Montenegro","Kosovo","North Macedonia"],d:"hard"},
+],
+capitals:[
+  // EASY
+  {q:"What is the capital of France?",a:"Paris",opts:["Paris","Lyon","Marseille","Nice"],d:"easy"},
+  {q:"What is the capital of the USA?",a:"Washington D.C.",opts:["Washington D.C.","New York","Los Angeles","Chicago"],d:"easy"},
+  {q:"What is the capital of Japan?",a:"Tokyo",opts:["Tokyo","Osaka","Kyoto","Hiroshima"],d:"easy"},
+  {q:"What is the capital of Italy?",a:"Rome",opts:["Rome","Milan","Venice","Florence"],d:"easy"},
+  {q:"What is the capital of Germany?",a:"Berlin",opts:["Berlin","Munich","Frankfurt","Hamburg"],d:"easy"},
+  {q:"What is the capital of Spain?",a:"Madrid",opts:["Madrid","Barcelona","Seville","Valencia"],d:"easy"},
+  {q:"What is the capital of the United Kingdom?",a:"London",opts:["London","Edinburgh","Manchester","Birmingham"],d:"easy"},
+  {q:"What is the capital of China?",a:"Beijing",opts:["Beijing","Shanghai","Hong Kong","Shenzhen"],d:"easy"},
+  {q:"What is the capital of Brazil?",a:"Brasília",opts:["Brasília","São Paulo","Rio de Janeiro","Salvador"],d:"easy"},
+  {q:"What is the capital of Australia?",a:"Canberra",opts:["Canberra","Sydney","Melbourne","Brisbane"],d:"easy"},
+  // MEDIUM
+  {q:"What is the capital of Canada?",a:"Ottawa",opts:["Ottawa","Toronto","Vancouver","Montreal"],d:"medium"},
+  {q:"What is the capital of Argentina?",a:"Buenos Aires",opts:["Buenos Aires","Córdoba","Rosario","Mendoza"],d:"medium"},
+  {q:"What is the capital of Turkey?",a:"Ankara",opts:["Ankara","Istanbul","Izmir","Bursa"],d:"medium"},
+  {q:"What is the capital of New Zealand?",a:"Wellington",opts:["Wellington","Auckland","Christchurch","Dunedin"],d:"medium"},
+  {q:"What is the capital of South Africa?",a:"Pretoria",opts:["Pretoria","Cape Town","Johannesburg","Durban"],d:"medium"},
+  {q:"What is the capital of India?",a:"New Delhi",opts:["New Delhi","Mumbai","Kolkata","Chennai"],d:"medium"},
+  {q:"What is the capital of Morocco?",a:"Rabat",opts:["Rabat","Casablanca","Marrakech","Fez"],d:"medium"},
+  {q:"What is the capital of Sweden?",a:"Stockholm",opts:["Stockholm","Gothenburg","Malmö","Uppsala"],d:"medium"},
+  {q:"What is the capital of Malta?",a:"Valletta",opts:["Valletta","Mdina","Birkirkara","Sliema"],d:"medium"},
+  {q:"What is the capital of Switzerland?",a:"Bern",opts:["Bern","Zurich","Geneva","Basel"],d:"medium"},
+  // HARD
+  {q:"What is the capital of Kazakhstan?",a:"Astana",opts:["Astana","Almaty","Shymkent","Karaganda"],d:"hard"},
+  {q:"What is the capital of Myanmar?",a:"Naypyidaw",opts:["Naypyidaw","Yangon","Mandalay","Bago"],d:"hard"},
+  {q:"What is the capital of Sri Lanka?",a:"Sri Jayawardenepura Kotte",opts:["Sri Jayawardenepura Kotte","Colombo","Kandy","Galle"],d:"hard"},
+  {q:"What is the capital of Bolivia? (It has two)",a:"Sucre (constitutional) / La Paz (seat of government)",opts:["Sucre (constitutional) / La Paz (seat of government)","La Paz only","Santa Cruz","Cochabamba"],d:"hard"},
+  {q:"What is the capital of Palau?",a:"Ngerulmud",opts:["Ngerulmud","Koror","Melekeok","Airai"],d:"hard"},
+  {q:"What is the capital of Eritrea?",a:"Asmara",opts:["Asmara","Massawa","Keren","Assab"],d:"hard"},
+  {q:"What is the capital of Timor-Leste?",a:"Dili",opts:["Dili","Baucau","Lospalos","Maliana"],d:"hard"},
+  {q:"What is the capital of Liechtenstein?",a:"Vaduz",opts:["Vaduz","Schaan","Balzers","Triesen"],d:"hard"},
+  {q:"What is the capital of Suriname?",a:"Paramaribo",opts:["Paramaribo","Nieuw Nickerie","Lelydorp","Moengo"],d:"hard"},
+  {q:"What is the capital of Bhutan?",a:"Thimphu",opts:["Thimphu","Paro","Punakha","Wangdue"],d:"hard"},
+],
+geography:[
+  // EASY
+  {q:"What is the longest river in the world?",a:"The Nile",opts:["The Nile","The Amazon","The Yangtze","The Mississippi"],d:"easy"},
+  {q:"What is the largest ocean on Earth?",a:"Pacific Ocean",opts:["Pacific Ocean","Atlantic Ocean","Indian Ocean","Arctic Ocean"],d:"easy"},
+  {q:"Which is the smallest country in the world?",a:"Vatican City",opts:["Vatican City","Monaco","San Marino","Liechtenstein"],d:"easy"},
+  {q:"On which continent is Egypt located?",a:"Africa",opts:["Africa","Asia","Middle East","Europe"],d:"easy"},
+  {q:"What is the largest country in the world by area?",a:"Russia",opts:["Russia","Canada","China","USA"],d:"easy"},
+  {q:"Which mountain is the tallest in the world?",a:"Mount Everest",opts:["Mount Everest","K2","Kangchenjunga","Makalu"],d:"easy"},
+  {q:"How many continents are there?",a:"7",opts:["7","6","5","8"],d:"easy"},
+  {q:"Which country has the longest coastline in the world?",a:"Canada",opts:["Canada","Russia","Indonesia","Australia"],d:"easy"},
+  {q:"The Amazon River flows through which continent?",a:"South America",opts:["South America","Africa","Asia","North America"],d:"easy"},
+  {q:"Which desert is the largest hot desert in the world?",a:"Sahara",opts:["Sahara","Arabian","Kalahari","Gobi"],d:"easy"},
+  // MEDIUM
+  {q:"Which strait separates Europe from Africa?",a:"Strait of Gibraltar",opts:["Strait of Gibraltar","Bosphorus","Strait of Hormuz","Dover Strait"],d:"medium"},
+  {q:"What is the deepest lake in the world?",a:"Lake Baikal",opts:["Lake Baikal","Lake Superior","Caspian Sea","Lake Tanganyika"],d:"medium"},
+  {q:"How many countries share a border with Germany?",a:"9",opts:["9","7","8","10"],d:"medium"},
+  {q:"What is the highest mountain in Africa?",a:"Mount Kilimanjaro",opts:["Mount Kilimanjaro","Mount Kenya","Rwenzori","Atlas"],d:"medium"},
+  {q:"Which country has the most natural lakes?",a:"Canada",opts:["Canada","Russia","USA","Finland"],d:"medium"},
+  {q:"Which European country has the longest coastline?",a:"Norway",opts:["Norway","Greece","Spain","Italy"],d:"medium"},
+  {q:"The Danube river flows through how many countries?",a:"10",opts:["10","8","12","6"],d:"medium"},
+  {q:"Which is the largest desert in the world overall (including cold deserts)?",a:"Antarctic Desert",opts:["Antarctic Desert","Sahara","Arabian","Gobi"],d:"medium"},
+  {q:"Which African country has the most pyramids?",a:"Sudan",opts:["Sudan","Egypt","Ethiopia","Libya"],d:"medium"},
+  {q:"Which country contains the most time zones?",a:"France",opts:["France","Russia","USA","China"],d:"medium"},
+  // HARD
+  {q:"What percentage of Earth's freshwater is found in the Amazon basin?",a:"20%",opts:["20%","10%","30%","5%"],d:"hard"},
+  {q:"Which country has the most UNESCO World Heritage Sites?",a:"Italy",opts:["Italy","China","Spain","France"],d:"hard"},
+  {q:"What is the name of the deepest point in the ocean?",a:"Challenger Deep",opts:["Challenger Deep","Puerto Rico Trench","Mariana Trench","Java Trench"],d:"hard"},
+  {q:"Which river forms the border between Zambia and Zimbabwe?",a:"Zambezi",opts:["Zambezi","Congo","Limpopo","Orange"],d:"hard"},
+  {q:"What is the name of the tectonic plate that includes most of the Pacific Ocean?",a:"Pacific Plate",opts:["Pacific Plate","Indo-Australian","Nazca","Philippine"],d:"hard"},
+  {q:"Which is the only sea with no coastline?",a:"Sargasso Sea",opts:["Sargasso Sea","Dead Sea","Red Sea","Caspian Sea"],d:"hard"},
+  {q:"What is the world's largest archipelago by number of islands?",a:"Indonesia",opts:["Indonesia","Philippines","Japan","Canada"],d:"hard"},
+  {q:"Which country has the highest average elevation above sea level?",a:"Bhutan",opts:["Bhutan","Nepal","Tibet (China)","Lesotho"],d:"hard"},
+  {q:"The Coriolis effect causes winds in the Northern Hemisphere to deflect in which direction?",a:"Right",opts:["Right","Left","Upward","Downward"],d:"hard"},
+  {q:"Which two countries share the longest international border?",a:"USA and Canada",opts:["USA and Canada","Russia and China","Russia and Kazakhstan","China and India"],d:"hard"},
+],
+food:[
+  // EASY
+  {q:"Which country is the origin of sushi?",a:"Japan",opts:["Japan","China","Korea","Vietnam"],d:"easy"},
+  {q:"What is the main ingredient in guacamole?",a:"Avocado",opts:["Avocado","Lime","Tomato","Jalapeño"],d:"easy"},
+  {q:"Which country invented pizza?",a:"Italy",opts:["Italy","Greece","Spain","USA"],d:"easy"},
+  {q:"What is the most consumed beverage in the world after water?",a:"Tea",opts:["Tea","Coffee","Beer","Orange juice"],d:"easy"},
+  {q:"Which fruit is known as the 'king of fruits' in Southeast Asia?",a:"Durian",opts:["Durian","Mango","Papaya","Jackfruit"],d:"easy"},
+  {q:"What is the main ingredient in hummus?",a:"Chickpeas",opts:["Chickpeas","Lentils","Beans","Tahini"],d:"easy"},
+  {q:"Which country is the largest producer of coffee?",a:"Brazil",opts:["Brazil","Ethiopia","Colombia","Vietnam"],d:"easy"},
+  {q:"What nut is used to make marzipan?",a:"Almonds",opts:["Almonds","Cashews","Pistachios","Walnuts"],d:"easy"},
+  {q:"What cheese is traditionally used in a Greek salad?",a:"Feta",opts:["Feta","Halloumi","Ricotta","Mozzarella"],d:"easy"},
+  {q:"Croissants are associated with which country?",a:"France",opts:["France","Austria","Belgium","Switzerland"],d:"easy"},
+  // MEDIUM
+  {q:"What type of pastry is a croissant made from?",a:"Laminated dough",opts:["Laminated dough","Choux","Shortcrust","Filo"],d:"medium"},
+  {q:"What is Wagyu?",a:"A type of Japanese beef",opts:["A type of Japanese beef","A Korean noodle dish","A Chinese spice","A Vietnamese sauce"],d:"medium"},
+  {q:"What is 'Pho'?",a:"Vietnamese noodle soup",opts:["Vietnamese noodle soup","Thai curry","Cambodian stew","Laotian salad"],d:"medium"},
+  {q:"Which spice is the most expensive in the world by weight?",a:"Saffron",opts:["Saffron","Vanilla","Cardamom","Truffle"],d:"medium"},
+  {q:"What is the national dish of Spain?",a:"Paella",opts:["Paella","Gazpacho","Tortilla","Churros"],d:"medium"},
+  {q:"What is Prosciutto?",a:"Italian dry-cured ham",opts:["Italian dry-cured ham","Spanish sausage","French pâté","Greek lamb dish"],d:"medium"},
+  {q:"Which country is the birthplace of chocolate?",a:"Mexico",opts:["Mexico","Belgium","Switzerland","Ghana"],d:"medium"},
+  {q:"What is umami?",a:"A fifth basic taste",opts:["A fifth basic taste","A Japanese spice","A Korean cooking method","A type of seaweed"],d:"medium"},
+  {q:"Mole sauce is traditional to which cuisine?",a:"Mexican",opts:["Mexican","Peruvian","Spanish","Colombian"],d:"medium"},
+  {q:"What grain is traditionally used to make Japanese sake?",a:"Rice",opts:["Rice","Barley","Wheat","Corn"],d:"medium"},
+  // HARD
+  {q:"What is 'Hákarl'?",a:"Fermented Greenlandic shark",opts:["Fermented Greenlandic shark","Icelandic dried cod","Norwegian smoked salmon","Danish pickled herring"],d:"hard"},
+  {q:"Which country produces Manchego cheese?",a:"Spain",opts:["Spain","Italy","France","Portugal"],d:"hard"},
+  {q:"What is the Maillard reaction in cooking?",a:"A chemical reaction causing browning when food is heated",opts:["A chemical reaction causing browning when food is heated","A fermentation process","An emulsification method","A preservation technique"],d:"hard"},
+  {q:"Injera — a sourdough flatbread — is the staple food of which country?",a:"Ethiopia",opts:["Ethiopia","Eritrea","Somalia","Sudan"],d:"hard"},
+  {q:"Which country produces the most olive oil in the world?",a:"Spain",opts:["Spain","Italy","Greece","Turkey"],d:"hard"},
+  {q:"What is Tepache?",a:"A Mexican fermented drink made from pineapple",opts:["A Mexican fermented drink made from pineapple","A Colombian corn beer","A Peruvian chicha","A Brazilian cachaça cocktail"],d:"hard"},
+  {q:"What distinguishes Champagne from other sparkling wines?",a:"It must come from the Champagne region of France",opts:["It must come from the Champagne region of France","It uses a different grape","It has more bubbles","It is always sweeter"],d:"hard"},
+  {q:"What is 'Kaiseki'?",a:"A traditional multi-course Japanese meal",opts:["A traditional multi-course Japanese meal","A Korean BBQ style","A Chinese banquet tradition","A Thai street food"],d:"hard"},
+  {q:"Which fat is traditional in authentic French croissants?",a:"Butter",opts:["Butter","Lard","Margarine","Vegetable oil"],d:"hard"},
+  {q:"What is the difference between a jam and a jelly?",a:"Jelly is made from juice only; jam contains fruit pieces",opts:["Jelly is made from juice only; jam contains fruit pieces","Jam is sweeter","Jelly has more sugar","There is no difference"],d:"hard"},
+],
+popculture:[
+  // EASY
+  {q:"Who played Iron Man in the Marvel Cinematic Universe?",a:"Robert Downey Jr.",opts:["Robert Downey Jr.","Chris Evans","Chris Pratt","Mark Ruffalo"],d:"easy"},
+  {q:"Which singer released the album 'Lemonade' in 2016?",a:"Beyoncé",opts:["Beyoncé","Rihanna","Adele","Taylor Swift"],d:"easy"},
+  {q:"Which TV show features dragons and the Iron Throne?",a:"Game of Thrones",opts:["Game of Thrones","The Witcher","House of the Dragon","Vikings"],d:"easy"},
+  {q:"Who wrote the Harry Potter series?",a:"J.K. Rowling",opts:["J.K. Rowling","Stephenie Meyer","Suzanne Collins","Philip Pullman"],d:"easy"},
+  {q:"Which country does ABBA come from?",a:"Sweden",opts:["Sweden","Norway","Denmark","Finland"],d:"easy"},
+  {q:"What does MCU stand for?",a:"Marvel Cinematic Universe",opts:["Marvel Cinematic Universe","Movie Content Universe","Marvel Creative Unit","Major Cinematic Undertaking"],d:"easy"},
+  {q:"Which film franchise features the character Jack Sparrow?",a:"Pirates of the Caribbean",opts:["Pirates of the Caribbean","The Mummy","National Treasure","Hook"],d:"easy"},
+  {q:"Who sang 'Bad Guy'?",a:"Billie Eilish",opts:["Billie Eilish","Ariana Grande","Dua Lipa","Olivia Rodrigo"],d:"easy"},
+  {q:"Which streaming platform produces 'Stranger Things'?",a:"Netflix",opts:["Netflix","HBO","Disney+","Amazon Prime"],d:"easy"},
+  {q:"What fictional city is Batman's home?",a:"Gotham City",opts:["Gotham City","Metropolis","Star City","Central City"],d:"easy"},
+  // MEDIUM
+  {q:"What is the highest-grossing film of all time (unadjusted)?",a:"Avatar",opts:["Avatar","Avengers: Endgame","Titanic","Top Gun: Maverick"],d:"medium"},
+  {q:"Which artist has the most Grammy wins of all time?",a:"Beyoncé",opts:["Beyoncé","Georg Solti","Quincy Jones","Paul McCartney"],d:"medium"},
+  {q:"Which video game franchise features a character called Master Chief?",a:"Halo",opts:["Halo","Call of Duty","Destiny","Gears of War"],d:"medium"},
+  {q:"What Netflix show is set in a fictional Regency-era England?",a:"Bridgerton",opts:["Bridgerton","The Crown","Outlander","Victoria"],d:"medium"},
+  {q:"Which band was Freddie Mercury the lead singer of?",a:"Queen",opts:["Queen","Led Zeppelin","The Rolling Stones","Aerosmith"],d:"medium"},
+  {q:"In which city is the TV show 'Succession' set?",a:"New York City",opts:["New York City","London","Los Angeles","Chicago"],d:"medium"},
+  {q:"Which film won the first Academy Award for Best Picture?",a:"Wings",opts:["Wings","All Quiet on the Western Front","The Broadway Melody","Sunrise"],d:"medium"},
+  {q:"Which pop star is known as 'The Queen of Pop'?",a:"Madonna",opts:["Madonna","Beyoncé","Whitney Houston","Mariah Carey"],d:"medium"},
+  {q:"What year was the first iPhone released?",a:"2007",opts:["2007","2005","2009","2006"],d:"medium"},
+  {q:"Which animated film features a clownfish named Marlin?",a:"Finding Nemo",opts:["Finding Nemo","The Little Mermaid","Shark Tale","Moana"],d:"medium"},
+  // HARD
+  {q:"Which director is known for films including 2001: A Space Odyssey and The Shining?",a:"Stanley Kubrick",opts:["Stanley Kubrick","Ridley Scott","David Lynch","Roman Polanski"],d:"hard"},
+  {q:"What was the best-selling video game of all time?",a:"Minecraft",opts:["Minecraft","Tetris","GTA V","Wii Sports"],d:"hard"},
+  {q:"Which TV series features a chemistry teacher turned drug manufacturer?",a:"Breaking Bad",opts:["Breaking Bad","Ozark","Narcos","The Wire"],d:"hard"},
+  {q:"Which album by Michael Jackson is the best-selling of all time?",a:"Thriller",opts:["Thriller","Bad","Dangerous","Off the Wall"],d:"hard"},
+  {q:"Who composed the score for Star Wars?",a:"John Williams",opts:["John Williams","Hans Zimmer","Ennio Morricone","Bernard Herrmann"],d:"hard"},
+  {q:"Which actor has won the most Academy Awards for Best Actor?",a:"Daniel Day-Lewis",opts:["Daniel Day-Lewis","Jack Nicholson","Marlon Brando","Tom Hanks"],d:"hard"},
+  {q:"What is the name of the fictional country in 'Black Panther'?",a:"Wakanda",opts:["Wakanda","Zamunda","Genosha","Latveria"],d:"hard"},
+  {q:"Which musician's real name is Robyn Fenty?",a:"Rihanna",opts:["Rihanna","Beyoncé","Nicki Minaj","Cardi B"],d:"hard"},
+  {q:"Which novel is considered the first science fiction book?",a:"Frankenstein by Mary Shelley",opts:["Frankenstein by Mary Shelley","The War of the Worlds","Twenty Thousand Leagues","The Time Machine"],d:"hard"},
+  {q:"In which decade did MTV launch?",a:"1980s",opts:["1980s","1970s","1990s","1960s"],d:"hard"},
+],
+logos:[
+  // EASY
+  {q:"Which company has a swoosh logo?",a:"Nike",opts:["Nike","Adidas","Puma","Reebok"],d:"easy"},
+  {q:"Which tech company's logo is a bitten apple?",a:"Apple",opts:["Apple","Amazon","Google","Microsoft"],d:"easy"},
+  {q:"What colour are the arches in the McDonald's logo?",a:"Yellow",opts:["Yellow","Red","Gold","Orange"],d:"easy"},
+  {q:"What colour is the Spotify logo?",a:"Green",opts:["Green","Blue","Black","Orange"],d:"easy"},
+  {q:"Which car brand has four interlocking rings as its logo?",a:"Audi",opts:["Audi","BMW","Volkswagen","Mercedes"],d:"easy"},
+  {q:"What animal features in the WWF logo?",a:"Giant Panda",opts:["Giant Panda","Polar Bear","Tiger","Elephant"],d:"easy"},
+  {q:"Which brand uses three stripes as its logo?",a:"Adidas",opts:["Adidas","Nike","Puma","New Balance"],d:"easy"},
+  {q:"Which social media platform has a bird as its original logo?",a:"Twitter",opts:["Twitter","Facebook","Snapchat","TikTok"],d:"easy"},
+  {q:"Which brand uses a target bullseye as its logo?",a:"Target",opts:["Target","Macy's","Walmart","Costco"],d:"easy"},
+  {q:"Which car brand has a prancing horse logo?",a:"Ferrari",opts:["Ferrari","Lamborghini","Porsche","Maserati"],d:"easy"},
+  // MEDIUM
+  {q:"Which brand uses a crocodile as its logo?",a:"Lacoste",opts:["Lacoste","Ralph Lauren","Burberry","Gucci"],d:"medium"},
+  {q:"What colour is the LinkedIn logo background?",a:"Blue",opts:["Blue","Black","Navy","Grey"],d:"medium"},
+  {q:"Which coffee chain has a green mermaid (Siren) as its logo?",a:"Starbucks",opts:["Starbucks","Costa","Peet's","Tim Hortons"],d:"medium"},
+  {q:"The Amazon logo has an arrow that goes from A to Z. What does this symbolise?",a:"They sell everything from A to Z",opts:["They sell everything from A to Z","Speed of delivery","A smile","The founder's name"],d:"medium"},
+  {q:"Which brand has a polo player on horseback as its logo?",a:"Ralph Lauren / Polo",opts:["Ralph Lauren / Polo","Lacoste","Burberry","Tommy Hilfiger"],d:"medium"},
+  {q:"Which tech company uses a stylised lowercase 'f' in blue?",a:"Facebook / Meta",opts:["Facebook / Meta","Twitter","Tumblr","Flickr"],d:"medium"},
+  {q:"How many stars appear on the Heineken logo?",a:"1",opts:["1","3","5","None"],d:"medium"},
+  {q:"Which luxury brand has interlocking double-C initials?",a:"Chanel",opts:["Chanel","Coach","Cartier","Calvin Klein"],d:"medium"},
+  {q:"The Shell logo is shaped like which type of shell?",a:"Scallop shell",opts:["Scallop shell","Conch shell","Clam shell","Nautilus shell"],d:"medium"},
+  {q:"Which brand has a distinctive red-and-white can with a bull on it?",a:"Red Bull",opts:["Red Bull","Monster","Rockstar","Burn"],d:"medium"},
+  // HARD
+  {q:"What does the FedEx logo famously hide between the E and x?",a:"An arrow",opts:["An arrow","A plane","A star","A check mark"],d:"hard"},
+  {q:"The logo of which company depicts a flame inside a circle, representing a torch?",a:"NBC",opts:["NBC","ABC","CBS","CNN"],d:"hard"},
+  {q:"Which luxury car brand has a trident as its logo?",a:"Maserati",opts:["Maserati","Aston Martin","Alfa Romeo","Bentley"],d:"hard"},
+  {q:"What shape is the Mitsubishi logo?",a:"Three diamonds",opts:["Three diamonds","Three circles","A star","An M"],d:"hard"},
+  {q:"In which country did IKEA originate?",a:"Sweden",opts:["Sweden","Denmark","Norway","Netherlands"],d:"easy"},
+  {q:"The Michelin Man (Bibendum) is made up of what?",a:"Tyres",opts:["Tyres","White pillows","Marshmallows","Inflated tubes"],d:"hard"},
+  {q:"Which airline has a flying crane as its logo?",a:"Lufthansa",opts:["Lufthansa","Japan Airlines","Air France","KLM"],d:"hard"},
+  {q:"What does the VW logo stand for?",a:"Volkswagen",opts:["Volkswagen","Vitesse Wagen","Volk Wagon","Vorsprung Wagen"],d:"hard"},
+  {q:"Which payment company has a blue lowercase 'p' with a double loop?",a:"PayPal",opts:["PayPal","Stripe","Square","Klarna"],d:"hard"},
+  {q:"Which bank uses a red umbrella as its logo?",a:"Travelers Insurance / Citigroup historically",opts:["Travelers Insurance / Citigroup historically","HSBC","Barclays","Santander"],d:"hard"},
+],
+languages:[
+  // EASY
+  {q:"What is the most widely spoken language in the world by native speakers?",a:"Mandarin Chinese",opts:["Mandarin Chinese","Spanish","English","Hindi"],d:"easy"},
+  {q:"What does 'Merci' mean in French?",a:"Thank you",opts:["Thank you","Please","Sorry","Hello"],d:"easy"},
+  {q:"Which language uses the Cyrillic alphabet?",a:"Russian",opts:["Russian","Greek","Arabic","Turkish"],d:"easy"},
+  {q:"What is the official language of Brazil?",a:"Portuguese",opts:["Portuguese","Spanish","English","French"],d:"easy"},
+  {q:"How do you say 'hello' in Italian?",a:"Ciao",opts:["Ciao","Hola","Bonjour","Hallo"],d:"easy"},
+  {q:"What is the word for 'water' in Spanish?",a:"Agua",opts:["Agua","Wasser","Eau","Acqua"],d:"easy"},
+  {q:"Which country speaks Swahili as an official language?",a:"Kenya",opts:["Kenya","Nigeria","Egypt","South Africa"],d:"easy"},
+  {q:"What language do people speak in Portugal?",a:"Portuguese",opts:["Portuguese","Spanish","Galician","Catalan"],d:"easy"},
+  {q:"What does 'Danke' mean in German?",a:"Thank you",opts:["Thank you","Please","Good morning","Goodbye"],d:"easy"},
+  {q:"Which language has the most native speakers in Europe?",a:"Russian",opts:["Russian","German","French","Spanish"],d:"easy"},
+  // MEDIUM
+  {q:"How many official languages does Switzerland have?",a:"4",opts:["4","3","2","5"],d:"medium"},
+  {q:"What does 'Gesundheit' mean in German?",a:"Good health / Bless you",opts:["Good health / Bless you","Good morning","Thank you","Cheers"],d:"medium"},
+  {q:"In which language is 'Ciao' used as both hello and goodbye?",a:"Italian",opts:["Italian","Spanish","Portuguese","French"],d:"medium"},
+  {q:"How do you say 'Thank you' in Mandarin Chinese?",a:"Xièxiè",opts:["Xièxiè","Arigatou","Gamsahamnida","Kob khun"],d:"medium"},
+  {q:"Which is the oldest written language still in use?",a:"Greek",opts:["Greek","Hebrew","Chinese","Sanskrit"],d:"medium"},
+  {q:"What language has the most words in its dictionary?",a:"English",opts:["English","German","French","Arabic"],d:"medium"},
+  {q:"Which language is spoken in both Brazil and Portugal?",a:"Portuguese",opts:["Portuguese","Galician","Catalan","Spanish"],d:"medium"},
+  {q:"What does 'Siesta' mean in Spanish?",a:"Afternoon nap",opts:["Afternoon nap","Lunch","Festival","Rest day"],d:"medium"},
+  {q:"What script does Arabic use?",a:"Arabic script (right to left)",opts:["Arabic script (right to left)","Latin","Cyrillic","Devanagari"],d:"medium"},
+  {q:"How many tones does Mandarin Chinese have?",a:"4 (plus neutral)",opts:["4 (plus neutral)","5","6","3"],d:"medium"},
+  // HARD
+  {q:"Which language family does Finnish belong to?",a:"Uralic",opts:["Uralic","Indo-European","Altaic","Semitic"],d:"hard"},
+  {q:"What is the longest word in the English language (found in a major dictionary)?",a:"Pneumonoultramicroscopicsilicovolcanoconiosis",opts:["Pneumonoultramicroscopicsilicovolcanoconiosis","Supercalifragilisticexpialidocious","Antidisestablishmentarianism","Floccinaucinihilipilification"],d:"hard"},
+  {q:"Which language has the most phonemes (distinct sounds)?",a:"!Xóõ (a Khoisan language)",opts:["!Xóõ (a Khoisan language)","English","Mandarin","Arabic"],d:"hard"},
+  {q:"What does 'L'esprit de l'escalier' mean?",a:"Thinking of the perfect comeback too late",opts:["Thinking of the perfect comeback too late","The spirit of the staircase","A French philosophical term","A sense of nostalgia"],d:"hard"},
+  {q:"In linguistics, what is a 'false friend'?",a:"A word that looks similar in two languages but means something different",opts:["A word that looks similar in two languages but means something different","A loanword","An idiom","A portmanteau"],d:"hard"},
+  {q:"What language is spoken by the most countries in Africa?",a:"French",opts:["French","Arabic","English","Portuguese"],d:"hard"},
+  {q:"Which constructed language was invented by L. L. Zamenhof?",a:"Esperanto",opts:["Esperanto","Klingon","Elvish","Interlingua"],d:"hard"},
+  {q:"In Japanese, what is the difference between Hiragana and Katakana?",a:"Hiragana is for native Japanese words; Katakana is for foreign loanwords",opts:["Hiragana is for native Japanese words; Katakana is for foreign loanwords","They are the same","Katakana is older","Hiragana is for formal writing"],d:"hard"},
+  {q:"What does the word 'avatar' originate from?",a:"Sanskrit — meaning a deity's earthly incarnation",opts:["Sanskrit — meaning a deity's earthly incarnation","Latin — meaning image","Greek — meaning shadow","Arabic — meaning disguise"],d:"hard"},
+  {q:"Which language has the most grammatical cases?",a:"Hungarian (18 cases)",opts:["Hungarian (18 cases)","Finnish (15)","Russian (6)","German (4)"],d:"hard"},
+],
+business:[
+  // EASY
+  {q:"What does CEO stand for?",a:"Chief Executive Officer",opts:["Chief Executive Officer","Central Executive Officer","Corporate Executive Officer","Chief Elected Officer"],d:"easy"},
+  {q:"What does IPO stand for?",a:"Initial Public Offering",opts:["Initial Public Offering","Internal Private Operation","International Purchase Order","Interim Profit Overview"],d:"easy"},
+  {q:"What does ROI stand for?",a:"Return on Investment",opts:["Return on Investment","Rate of Inflation","Revenue over Income","Risk of Investment"],d:"easy"},
+  {q:"Which company created the first iPhone?",a:"Apple",opts:["Apple","Samsung","Nokia","BlackBerry"],d:"easy"},
+  {q:"What does B2B stand for?",a:"Business to Business",opts:["Business to Business","Brand to Brand","Buy to Build","Business to Buyer"],d:"easy"},
+  {q:"What is a 'unicorn' in business terms?",a:"A startup valued at over $1 billion",opts:["A startup valued at over $1 billion","A publicly listed company","A profitable SME","A company with no debt"],d:"easy"},
+  {q:"Which company was the first to reach a $1 trillion market cap?",a:"Apple",opts:["Apple","Amazon","Microsoft","Google"],d:"easy"},
+  {q:"What does HR stand for in a business context?",a:"Human Resources",opts:["Human Resources","High Revenue","Head of Relations","Hierarchical Reporting"],d:"easy"},
+  {q:"What is a 'startup'?",a:"A newly established business",opts:["A newly established business","A company that has just gone public","A small business under 10 people","A tech company"],d:"easy"},
+  {q:"Which country has the highest number of Fortune 500 companies?",a:"USA",opts:["USA","China","Japan","Germany"],d:"easy"},
+  // MEDIUM
+  {q:"Which billionaire founded Tesla and SpaceX?",a:"Elon Musk",opts:["Elon Musk","Jeff Bezos","Richard Branson","Peter Thiel"],d:"medium"},
+  {q:"Which company invented the Post-it Note?",a:"3M",opts:["3M","Staples","Avery","Xerox"],d:"medium"},
+  {q:"Which country is home to IKEA's holding company?",a:"Netherlands",opts:["Netherlands","Sweden","Denmark","Germany"],d:"medium"},
+  {q:"What is 'venture capital'?",a:"Funding provided to startups in exchange for equity",opts:["Funding provided to startups in exchange for equity","A government loan","A type of bond","Bank lending to businesses"],d:"medium"},
+  {q:"What does EBITDA stand for?",a:"Earnings Before Interest, Taxes, Depreciation and Amortisation",opts:["Earnings Before Interest, Taxes, Depreciation and Amortisation","Estimated Business Income Tax Deduction Analysis","Earnings Based on Income Tax and Debt Assets","External Business Investment and Trade Development Act"],d:"medium"},
+  {q:"Which company created the Windows operating system?",a:"Microsoft",opts:["Microsoft","Apple","IBM","Intel"],d:"medium"},
+  {q:"What is the term for buying a controlling interest in another company?",a:"Acquisition",opts:["Acquisition","Merger","IPO","Spin-off"],d:"medium"},
+  {q:"What does KPI stand for?",a:"Key Performance Indicator",opts:["Key Performance Indicator","Key Profit Index","Key Process Input","Knowledge Performance Index"],d:"medium"},
+  {q:"Which company owns Instagram and WhatsApp?",a:"Meta",opts:["Meta","Alphabet","Twitter","Snap"],d:"medium"},
+  {q:"What does 'disruption' mean in business?",a:"When a new product or service displaces an established one",opts:["When a new product or service displaces an established one","A company going bankrupt","A supply chain failure","A hostile takeover"],d:"medium"},
+  // HARD
+  {q:"What is the Pareto Principle (80/20 rule) in business?",a:"80% of effects come from 20% of causes",opts:["80% of effects come from 20% of causes","80% of revenue comes from 80% of customers","20% of staff produce 80% of problems","80% of costs are fixed"],d:"hard"},
+  {q:"Who developed the concept of 'creative destruction'?",a:"Joseph Schumpeter",opts:["Joseph Schumpeter","Karl Marx","Peter Drucker","Michael Porter"],d:"hard"},
+  {q:"What is a 'poison pill' strategy?",a:"A tactic used by companies to resist hostile takeovers",opts:["A tactic used by companies to resist hostile takeovers","A pricing strategy to undercut competitors","A product recall plan","A tax avoidance mechanism"],d:"hard"},
+  {q:"Which framework is used to analyse industry competition across five forces?",a:"Porter's Five Forces",opts:["Porter's Five Forces","SWOT Analysis","PESTLE","McKinsey 7S"],d:"hard"},
+  {q:"What is 'moral hazard' in economics?",a:"When a party takes more risk because someone else bears the cost",opts:["When a party takes more risk because someone else bears the cost","Unethical business practices","Insider trading","A financial bubble"],d:"hard"},
+  {q:"What is the difference between a merger and an acquisition?",a:"A merger is mutual; an acquisition is one company buying another",opts:["A merger is mutual; an acquisition is one company buying another","They are the same thing","A merger is hostile; an acquisition is friendly","Acquisitions are always larger"],d:"hard"},
+  {q:"What does 'short selling' mean in financial markets?",a:"Borrowing and selling shares hoping to buy them back cheaper later",opts:["Borrowing and selling shares hoping to buy them back cheaper later","Selling shares quickly","Selling shares at a loss","Selling below market value"],d:"hard"},
+  {q:"Which management consultant coined the term 'core competency'?",a:"Prahalad and Hamel",opts:["Prahalad and Hamel","Michael Porter","Peter Drucker","Henry Mintzberg"],d:"hard"},
+  {q:"What is a 'SPAC' in finance?",a:"Special Purpose Acquisition Company",opts:["Special Purpose Acquisition Company","Strategic Portfolio Asset Class","Sovereign Private Asset Capital","Stock Price Adjustment Clause"],d:"hard"},
+  {q:"In accounting, what is the difference between revenue and profit?",a:"Revenue is total income; profit is what remains after expenses",opts:["Revenue is total income; profit is what remains after expenses","They are the same","Profit includes tax; revenue does not","Revenue is smaller than profit"],d:"hard"},
+],
+history:[
+  // EASY
+  {q:"In which year did World War II end?",a:"1945",opts:["1945","1944","1946","1943"],d:"easy"},
+  {q:"Who was the first President of the United States?",a:"George Washington",opts:["George Washington","John Adams","Thomas Jefferson","Benjamin Franklin"],d:"easy"},
+  {q:"In which year did man first walk on the moon?",a:"1969",opts:["1969","1967","1971","1965"],d:"easy"},
+  {q:"Which ancient wonder was a giant statue in Rhodes, Greece?",a:"The Colossus of Rhodes",opts:["The Colossus of Rhodes","The Lighthouse of Alexandria","The Hanging Gardens","The Statue of Zeus"],d:"easy"},
+  {q:"Which empire built the Colosseum?",a:"Roman Empire",opts:["Roman Empire","Greek Empire","Ottoman Empire","Byzantine Empire"],d:"easy"},
+  {q:"In which year did the Berlin Wall fall?",a:"1989",opts:["1989","1991","1987","1993"],d:"easy"},
+  {q:"Who was the first woman to win a Nobel Prize?",a:"Marie Curie",opts:["Marie Curie","Mother Teresa","Pearl Buck","Bertha von Suttner"],d:"easy"},
+  {q:"Which disease caused the Black Death in the 14th century?",a:"Bubonic Plague",opts:["Bubonic Plague","Cholera","Typhoid","Smallpox"],d:"easy"},
+  {q:"Which country was the first to give women the right to vote?",a:"New Zealand",opts:["New Zealand","USA","UK","Australia"],d:"easy"},
+  {q:"Who was Julius Caesar?",a:"Roman general and dictator",opts:["Roman general and dictator","Greek philosopher","Egyptian pharaoh","Carthaginian admiral"],d:"easy"},
+  // MEDIUM
+  {q:"In which year did the French Revolution begin?",a:"1789",opts:["1789","1776","1804","1799"],d:"medium"},
+  {q:"Which empire was the largest in history by land area?",a:"Mongol Empire",opts:["Mongol Empire","British Empire","Roman Empire","Ottoman Empire"],d:"medium"},
+  {q:"What year was the Magna Carta signed?",a:"1215",opts:["1215","1066","1348","1485"],d:"medium"},
+  {q:"Who was the first person to circumnavigate the globe?",a:"Ferdinand Magellan's expedition",opts:["Ferdinand Magellan's expedition","Christopher Columbus","Vasco da Gama","James Cook"],d:"medium"},
+  {q:"Which war was ended by the Treaty of Versailles?",a:"World War I",opts:["World War I","World War II","Franco-Prussian War","Crimean War"],d:"medium"},
+  {q:"What ancient wonder was located in Alexandria, Egypt?",a:"The Lighthouse of Alexandria",opts:["The Lighthouse of Alexandria","The Great Pyramid","The Colossus","The Hanging Gardens"],d:"medium"},
+  {q:"Who built the Great Wall of China?",a:"Various Chinese emperors over centuries",opts:["Various Chinese emperors over centuries","Genghis Khan","Emperor Qin alone","The Ming Dynasty alone"],d:"medium"},
+  {q:"In which year did the Soviet Union officially dissolve?",a:"1991",opts:["1991","1989","1993","1985"],d:"medium"},
+  {q:"Which country did Napoleon Bonaparte come from?",a:"Corsica (then French territory)",opts:["Corsica (then French territory)","France proper","Italy","Spain"],d:"medium"},
+  {q:"Which civilisation built Machu Picchu?",a:"Inca",opts:["Inca","Aztec","Maya","Olmec"],d:"medium"},
+  // HARD
+  {q:"In which year did Christopher Columbus first reach the Americas?",a:"1492",opts:["1492","1488","1498","1504"],d:"hard"},
+  {q:"What was the name of the ship on which Charles Darwin made his famous voyage?",a:"HMS Beagle",opts:["HMS Beagle","HMS Endeavour","HMS Victory","HMS Bounty"],d:"hard"},
+  {q:"Which Byzantine Emperor ordered the construction of the Hagia Sophia?",a:"Justinian I",opts:["Justinian I","Constantine I","Theodosius I","Heraclius"],d:"hard"},
+  {q:"What was the main cause of the Peloponnesian War?",a:"Rivalry between Athens and Sparta",opts:["Rivalry between Athens and Sparta","Persian invasion","Trade disputes","Religious conflict"],d:"hard"},
+  {q:"Which treaty ended the Thirty Years' War in 1648?",a:"Peace of Westphalia",opts:["Peace of Westphalia","Treaty of Utrecht","Peace of Augsburg","Treaty of Verdun"],d:"hard"},
+  {q:"Who was the last Tsar of Russia?",a:"Nicholas II",opts:["Nicholas II","Alexander III","Alexander II","Peter the Great"],d:"hard"},
+  {q:"Which Chinese dynasty built most of the existing Great Wall?",a:"Ming Dynasty",opts:["Ming Dynasty","Qin Dynasty","Han Dynasty","Tang Dynasty"],d:"hard"},
+  {q:"In which year did the Ottoman Empire officially end?",a:"1922",opts:["1922","1918","1920","1924"],d:"hard"},
+  {q:"What was the name of the first artificial satellite launched into space?",a:"Sputnik 1",opts:["Sputnik 1","Explorer 1","Vanguard 1","Luna 1"],d:"hard"},
+  {q:"Which Pharaoh built the Great Pyramid at Giza?",a:"Khufu",opts:["Khufu","Ramesses II","Tutankhamun","Cleopatra"],d:"hard"},
+],
+famouspeople:[
+  // EASY
+  {q:"Who painted the Mona Lisa?",a:"Leonardo da Vinci",opts:["Leonardo da Vinci","Michelangelo","Raphael","Botticelli"],d:"easy"},
+  {q:"Who wrote 'Romeo and Juliet'?",a:"William Shakespeare",opts:["William Shakespeare","Christopher Marlowe","John Milton","Geoffrey Chaucer"],d:"easy"},
+  {q:"Who developed the theory of general relativity?",a:"Albert Einstein",opts:["Albert Einstein","Isaac Newton","Nikola Tesla","Max Planck"],d:"easy"},
+  {q:"Which famous nurse reformed modern nursing during the Crimean War?",a:"Florence Nightingale",opts:["Florence Nightingale","Mary Seacole","Clara Barton","Edith Cavell"],d:"easy"},
+  {q:"Who invented the telephone?",a:"Alexander Graham Bell",opts:["Alexander Graham Bell","Thomas Edison","Nikola Tesla","Guglielmo Marconi"],d:"easy"},
+  {q:"Who led India's independence movement through nonviolent resistance?",a:"Mahatma Gandhi",opts:["Mahatma Gandhi","Jawaharlal Nehru","Subhas Chandra Bose","Bhagat Singh"],d:"easy"},
+  {q:"Who was the first person to fly solo across the Atlantic Ocean?",a:"Charles Lindbergh",opts:["Charles Lindbergh","Amelia Earhart","Howard Hughes","Orville Wright"],d:"easy"},
+  {q:"Who discovered penicillin?",a:"Alexander Fleming",opts:["Alexander Fleming","Louis Pasteur","Joseph Lister","Robert Koch"],d:"easy"},
+  {q:"Who was Nelson Mandela?",a:"Anti-apartheid leader and President of South Africa",opts:["Anti-apartheid leader and President of South Africa","Zimbabwean prime minister","Kenyan independence leader","Nigerian general"],d:"easy"},
+  {q:"Who wrote 'The Communist Manifesto'?",a:"Karl Marx and Friedrich Engels",opts:["Karl Marx and Friedrich Engels","Lenin","Trotsky","Stalin"],d:"easy"},
+  // MEDIUM
+  {q:"Which mathematician is considered the father of modern computing?",a:"Alan Turing",opts:["Alan Turing","Charles Babbage","Ada Lovelace","John von Neumann"],d:"medium"},
+  {q:"What was Cleopatra?",a:"Queen of Ancient Egypt",opts:["Queen of Ancient Egypt","Roman Empress","Greek philosopher","Carthaginian general"],d:"medium"},
+  {q:"Who was Napoleon Bonaparte?",a:"French military leader and Emperor",opts:["French military leader and Emperor","Spanish King","Italian general","British admiral"],d:"medium"},
+  {q:"Who was the first person to circumnavigate the globe?",a:"Ferdinand Magellan's expedition",opts:["Ferdinand Magellan's expedition","Christopher Columbus","Vasco da Gama","James Cook"],d:"medium"},
+  {q:"Nikola Tesla is most famous for his contributions to which field?",a:"Electrical engineering and AC current",opts:["Electrical engineering and AC current","Physics and atomic theory","Chemistry and materials","Mechanical engineering"],d:"medium"},
+  {q:"Who wrote 'The Art of War'?",a:"Sun Tzu",opts:["Sun Tzu","Confucius","Lao Tzu","Mencius"],d:"medium"},
+  {q:"Which scientist proposed the heliocentric model of the solar system?",a:"Nicolaus Copernicus",opts:["Nicolaus Copernicus","Galileo Galilei","Johannes Kepler","Tycho Brahe"],d:"medium"},
+  {q:"Who was the first female Prime Minister of the United Kingdom?",a:"Margaret Thatcher",opts:["Margaret Thatcher","Theresa May","Angela Merkel","Indira Gandhi"],d:"medium"},
+  {q:"Which ancient Greek philosopher was the teacher of Alexander the Great?",a:"Aristotle",opts:["Aristotle","Plato","Socrates","Pythagoras"],d:"medium"},
+  {q:"Who designed the Eiffel Tower?",a:"Gustave Eiffel",opts:["Gustave Eiffel","Alexandre-Gustave Morin","Jules Verne","Frédéric Bartholdi"],d:"medium"},
+  // HARD
+  {q:"Which mathematician proved Fermat's Last Theorem in 1995?",a:"Andrew Wiles",opts:["Andrew Wiles","John Nash","Grigori Perelman","Terence Tao"],d:"hard"},
+  {q:"Ada Lovelace is considered the world's first what?",a:"Computer programmer",opts:["Computer programmer","Female mathematician","Female scientist","Cryptographer"],d:"hard"},
+  {q:"Who was the first Holy Roman Emperor?",a:"Charlemagne",opts:["Charlemagne","Otto I","Constantine I","Clovis I"],d:"hard"},
+  {q:"Which Renaissance artist painted the Sistine Chapel ceiling?",a:"Michelangelo",opts:["Michelangelo","Leonardo da Vinci","Raphael","Botticelli"],d:"hard"},
+  {q:"Who wrote 'The Prince', a treatise on political power?",a:"Niccolò Machiavelli",opts:["Niccolò Machiavelli","Thomas Hobbes","Jean-Jacques Rousseau","John Locke"],d:"hard"},
+  {q:"Which physicist developed quantum mechanics alongside Heisenberg?",a:"Niels Bohr",opts:["Niels Bohr","Max Planck","Erwin Schrödinger","Paul Dirac"],d:"hard"},
+  {q:"Who was the first person to reach the South Pole?",a:"Roald Amundsen",opts:["Roald Amundsen","Robert Falcon Scott","Ernest Shackleton","Douglas Mawson"],d:"hard"},
+  {q:"Who wrote 'Thus Spoke Zarathustra'?",a:"Friedrich Nietzsche",opts:["Friedrich Nietzsche","Arthur Schopenhauer","Immanuel Kant","Georg Hegel"],d:"hard"},
+  {q:"Which general defeated Napoleon at Waterloo?",a:"Duke of Wellington",opts:["Duke of Wellington","Gebhard von Blücher","Tsar Alexander I","Lord Castlereagh"],d:"hard"},
+  {q:"Who was the first person to describe blood circulation in the human body?",a:"William Harvey",opts:["William Harvey","Andreas Vesalius","Galen","Hippocrates"],d:"hard"},
+],
+general:[
+  // EASY
+  {q:"How many sides does a hexagon have?",a:"6",opts:["6","5","7","8"],d:"easy"},
+  {q:"What is the chemical symbol for gold?",a:"Au",opts:["Au","Go","Gd","Ag"],d:"easy"},
+  {q:"Which planet is closest to the Sun?",a:"Mercury",opts:["Mercury","Venus","Earth","Mars"],d:"easy"},
+  {q:"How many bones are in the adult human body?",a:"206",opts:["206","198","212","220"],d:"easy"},
+  {q:"What is H2O?",a:"Water",opts:["Water","Hydrogen peroxide","Hydrochloric acid","Oxygen"],d:"easy"},
+  {q:"How many days are in a leap year?",a:"366",opts:["366","365","367","364"],d:"easy"},
+  {q:"What is the hardest natural substance on Earth?",a:"Diamond",opts:["Diamond","Quartz","Corundum","Graphene"],d:"easy"},
+  {q:"What is the square root of 144?",a:"12",opts:["12","11","13","14"],d:"easy"},
+  {q:"How many teeth does an adult human have?",a:"32",opts:["32","28","30","34"],d:"easy"},
+  {q:"Which planet is known as the Red Planet?",a:"Mars",opts:["Mars","Jupiter","Venus","Saturn"],d:"easy"},
+  // MEDIUM
+  {q:"What is the speed of light (approximately)?",a:"300,000 km/s",opts:["300,000 km/s","150,000 km/s","500,000 km/s","1,000,000 km/s"],d:"medium"},
+  {q:"What is the most common gas in Earth's atmosphere?",a:"Nitrogen",opts:["Nitrogen","Oxygen","Carbon Dioxide","Argon"],d:"medium"},
+  {q:"How many chromosomes do humans have?",a:"46",opts:["46","23","48","44"],d:"medium"},
+  {q:"What is the powerhouse of the cell?",a:"Mitochondria",opts:["Mitochondria","Nucleus","Ribosome","Chloroplast"],d:"medium"},
+  {q:"What is the chemical formula for table salt?",a:"NaCl",opts:["NaCl","KCl","CaCl2","MgCl2"],d:"medium"},
+  {q:"How many elements are in the periodic table (as of 2024)?",a:"118",opts:["118","112","120","108"],d:"medium"},
+  {q:"What is the Fibonacci sequence?",a:"Each number is the sum of the two before it",opts:["Each number is the sum of the two before it","Each number doubles the one before","Each number is prime","Each number is a perfect square"],d:"medium"},
+  {q:"What is the boiling point of water at sea level?",a:"100°C",opts:["100°C","90°C","110°C","95°C"],d:"medium"},
+  {q:"What does DNA stand for?",a:"Deoxyribonucleic Acid",opts:["Deoxyribonucleic Acid","Digital Nucleic Acid","Dynamic Nucleic Algorithm","Double Nucleotide Array"],d:"medium"},
+  {q:"How far is the Earth from the Sun (approximately)?",a:"150 million km",opts:["150 million km","93 million km","200 million km","300 million km"],d:"medium"},
+  // HARD
+  {q:"What is Schrödinger's Cat thought experiment about?",a:"The nature of quantum superposition",opts:["The nature of quantum superposition","Animal behaviour","Radiation effects","The uncertainty principle only"],d:"hard"},
+  {q:"What is the Higgs boson?",a:"A fundamental particle that gives mass to other particles",opts:["A fundamental particle that gives mass to other particles","An anti-particle","A type of radiation","A subatomic electron"],d:"hard"},
+  {q:"In mathematics, what is a 'prime number'?",a:"A number divisible only by 1 and itself",opts:["A number divisible only by 1 and itself","An even number","A number ending in 1 or 7","A number greater than 100"],d:"hard"},
+  {q:"What is the second law of thermodynamics?",a:"Entropy of a closed system always increases",opts:["Entropy of a closed system always increases","Energy cannot be created or destroyed","For every action there is an equal reaction","Matter cannot be created or destroyed"],d:"hard"},
+  {q:"What is the Heisenberg Uncertainty Principle?",a:"You cannot know both the exact position and velocity of a particle simultaneously",opts:["You cannot know both the exact position and velocity of a particle simultaneously","Quantum particles are unpredictable","Energy is always uncertain","Atoms decay randomly"],d:"hard"},
+  {q:"What is the name of the mathematical constant approximately equal to 2.71828?",a:"Euler's number (e)",opts:["Euler's number (e)","Pi","The golden ratio","Planck's constant"],d:"hard"},
+  {q:"What is a 'black hole'?",a:"A region where gravity is so strong nothing can escape, not even light",opts:["A region where gravity is so strong nothing can escape, not even light","A dead star","An anti-matter region","A collapsed galaxy"],d:"hard"},
+  {q:"What is the Dunning-Kruger effect?",a:"People with limited knowledge overestimate their competence",opts:["People with limited knowledge overestimate their competence","Experts underestimate others","Smart people are modest","Confidence correlates with IQ"],d:"hard"},
+  {q:"What is the golden ratio (approximately)?",a:"1.618",opts:["1.618","1.414","1.732","2.236"],d:"hard"},
+  {q:"In physics, what is 'dark matter'?",a:"Invisible matter that exerts gravitational effects but does not emit light",opts:["Invisible matter that exerts gravitational effects but does not emit light","Black holes","Anti-matter","Space between galaxies"],d:"hard"},
+]
+};
+
+// ─── TOURNAMENT CONFIG ────────────────────────────────────────────────────────
+const TOURNAMENT_ROUNDS = [
+  {label:'Round 1 — Easy',   diff:'easy',   timer:15, emoji:'🟢'},
+  {label:'Round 2 — Medium', diff:'medium', timer:15, emoji:'🟡'},
+  {label:'Round 3 — Hard',   diff:'hard',   timer:15, emoji:'🔴'},
+];
+const PASS_THRESHOLD = 7; // out of 10
+const TOURNAMENT_QS = 10;
+
+// ─── STATE ───────────────────────────────────────────────────────────────────
+let gameMode = 'solo', selectedCat = 'random', selectedDiff = 'mixed';
+let isTournament = false;
+let tournamentRound = 0, tournamentScore = 0, tournamentCorrect = 0;
+let players = [], currentPlayerIdx = 0, currentQ = 0, totalQ = 10;
+let lives = 3, scores = {}, gameQuestions = [];
+let timerInterval = null, timeLeft = 15, answered = false, wrongAnswers = [], isPaused = false, pausedTimeLeft = 0;
+const TIMER = {easy:15, medium:15, hard:15, mixed:15};
+const ALL_CATS = Object.keys(QUESTIONS);
+
+// ─── SETUP ───────────────────────────────────────────────────────────────────
+function selectMode(m) {
+  gameMode = m;
+  document.getElementById('solo-btn').classList.toggle('selected', m==='solo');
+  document.getElementById('multi-btn').classList.toggle('selected', m==='multi');
+  document.getElementById('solo-setup').style.display = m==='solo'?'':'none';
+  document.getElementById('multi-setup').style.display = m==='multi'?'':'none';
+}
+function selectDiff(btn) {
+  document.querySelectorAll('.diff-btn').forEach(b=>b.classList.remove('selected'));
+  btn.classList.add('selected');
+  selectedDiff = btn.dataset.diff;
+}
+function selectCat(btn) {
+  document.querySelectorAll('.cat-btn').forEach(b=>b.classList.remove('selected'));
+  btn.classList.add('selected');
+  selectedCat = btn.dataset.cat;
+}
+function addPlayer() {
+  const list = document.getElementById('player-list');
+  const div = document.createElement('div'); div.className='player-row';
+  div.innerHTML=`<input type="text" placeholder="Player ${list.children.length+1}"><button class="remove-btn" onclick="removePlayer(this)">✕</button>`;
+  list.appendChild(div);
+}
+function removePlayer(btn) {
+  const list=document.getElementById('player-list');
+  if(list.children.length>2) btn.parentElement.remove();
+}
+function shuffle(arr){return arr.sort(()=>Math.random()-0.5);}
+
+function startGame() {
+  isTournament = false;
+  totalQ = parseInt(document.getElementById('num-questions').value)||10;
+  initPlayers();
+  currentQ=0; lives=3; wrongAnswers=[];
+  let pool=[];
+  const cats = selectedCat==='random'?ALL_CATS:[selectedCat];
+  cats.forEach(cat=>{
+    QUESTIONS[cat].forEach(q=>{
+      if(selectedDiff==='mixed'||q.d===selectedDiff) pool.push({...q,cat});
+    });
+  });
+  if(pool.length===0){alert('No questions for this filter!');return;}
+  gameQuestions=shuffle(pool).slice(0,totalQ);
+  showScreen('game-screen');
+  renderQuestion();
+}
+
+function startTournament() {
+  isTournament = true;
+  tournamentRound = 0;
+  tournamentScore = 0;
+  initPlayers();
+  launchTournamentRound();
+}
+
+function initPlayers() {
+  if(gameMode==='solo'){
+    const name=document.getElementById('solo-name').value.trim()||'Player';
+    players=[name];
+  } else {
+    players=Array.from(document.querySelectorAll('#player-list input')).map(i=>i.value.trim()||'Player');
+    if(players.length<2){alert('Add at least 2 players!');return;}
+  }
+  scores={}; players.forEach(p=>scores[p]=0);
+  currentPlayerIdx=0;
+}
+
+function launchTournamentRound() {
+  const round = TOURNAMENT_ROUNDS[tournamentRound];
+  currentQ=0; lives=3; wrongAnswers=[]; tournamentCorrect=0;
+  scores={}; players.forEach(p=>scores[p]=0);
+  playerCorrect={}; players.forEach(p=>playerCorrect[p]=0);
+  const cats = selectedCat==='random'?ALL_CATS:[selectedCat];
+  let pool=[];
+  cats.forEach(cat=>{
+    QUESTIONS[cat].forEach(q=>{ if(q.d===round.diff) pool.push({...q,cat}); });
+  });
+  if(pool.length===0){alert('No questions for this round!');return;}
+  gameQuestions=shuffle(pool).slice(0,TOURNAMENT_QS);
+  // Show round intro briefly
+  showScreen('round-intro-screen');
+  document.getElementById('round-intro-title').textContent = round.emoji+' '+round.label;
+  document.getElementById('round-intro-sub').textContent = `Score 7 or more to advance · ${round.timer}s per question`;
+  setTimeout(()=>{showScreen('game-screen'); renderQuestion();}, 2200);
+}
+
+// ─── GAME ────────────────────────────────────────────────────────────────────
+function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');}
+
+function renderQuestion() {
+  answered=false;
+  const q=gameQuestions[currentQ];
+  document.getElementById('cat-label').textContent=catName(q.cat);
+  const dt=document.getElementById('diff-tag');
+  dt.textContent=q.d.charAt(0).toUpperCase()+q.d.slice(1);
+  dt.className='diff-tag '+q.d;
+
+  // Tournament progress bar
+  const tBar = document.getElementById('tournament-progress-bar');
+  if(isTournament) {
+    tBar.style.display='';
+    document.getElementById('t-round-label').textContent = TOURNAMENT_ROUNDS[tournamentRound].emoji+' '+TOURNAMENT_ROUNDS[tournamentRound].label;
+    const displayCorrect = gameMode==='multi' ? (playerCorrect[players[currentPlayerIdx]]||0) : tournamentCorrect;
+    document.getElementById('t-correct-label').textContent = (gameMode==='multi' ? players[currentPlayerIdx]+': ' : '') + displayCorrect+'/'+TOURNAMENT_QS+' · need '+PASS_THRESHOLD;
+  } else {
+    tBar.style.display='none';
+  }
+
+  const qNum = gameMode==='multi' ? Math.floor(currentQ/players.length)+1 : currentQ+1;
+  const qTotal = isTournament ? TOURNAMENT_QS : gameQuestions.length;
+  document.getElementById('progress-label').textContent=`Q ${qNum} / ${qTotal}`;
+  const livesEl=document.getElementById('lives-display');
+  livesEl.innerHTML='';
+  for(let i=0;i<3;i++) livesEl.innerHTML+=i<lives?'❤️':'🖤';
+  const mpBar=document.getElementById('multiplayer-bar');
+  if(gameMode==='multi'){
+    mpBar.style.display='';
+    document.getElementById('current-player-label').textContent=`${players[currentPlayerIdx]}'s turn`;
+    document.getElementById('score-chips').innerHTML=players.map(p=>`<div class="score-chip">${p}: <span>${scores[p]}</span></div>`).join('');
+  } else mpBar.style.display='none';
+  document.getElementById('question-text').textContent=q.q;
+  const opts=shuffle([...q.opts]);
+  const answersEl = document.getElementById('answers');
+  answersEl.innerHTML = opts.map(opt=>`<button class="answer-btn" data-opt="${opt.replace(/"/g,'&quot;')}">${opt}</button>`).join('');
+  answersEl.querySelectorAll('.answer-btn').forEach(btn=>{
+    btn.addEventListener('click', function(){ selectAnswer(this, this.dataset.opt, q.a); });
+  });
+  const tLimit = isTournament ? TOURNAMENT_ROUNDS[tournamentRound].timer : (selectedDiff==='mixed'?TIMER[q.d]:TIMER[selectedDiff]);
+  startTimer(tLimit);
+}
+
+function catName(c){
+  const n={flags:'🏳️ Flags',capitals:'🏛️ Capitals',geography:'🌍 Geography',food:'🍕 Food',popculture:'🎬 Pop Culture',logos:'🏷️ Logos',languages:'🗣️ Languages',business:'💼 Business',history:'📜 History',famouspeople:'⭐ Famous People',general:'🧠 General'};
+  return n[c]||c;
+}
+function escQ(s){return s.replace(/`/g,"'").replace(/\\/g,'\\');}
+
+function startTimer(limit){
+  timeLeft=limit;
+  document.getElementById('timer-text').textContent=timeLeft;
+  const bar=document.getElementById('timer-bar');
+  bar.style.width='100%'; bar.style.background='#e94560';
+  clearInterval(timerInterval);
+  timerInterval=setInterval(()=>{
+    timeLeft--;
+    document.getElementById('timer-text').textContent=timeLeft;
+    bar.style.width=(timeLeft/limit*100)+'%';
+    if(timeLeft<=5) bar.style.background='#c0392b';
+    if(timeLeft<=0){clearInterval(timerInterval);if(!answered)timeUp();}
+  },1000);
+}
+
+function timeUp(){
+  answered=true;
+  const q=gameQuestions[currentQ];
+  document.querySelectorAll('.answer-btn').forEach(btn=>{btn.disabled=true;if(btn.textContent===q.a)btn.classList.add('reveal');});
+  lives--;
+  wrongAnswers.push({q:q.q,correct:q.a,yours:'(time up)'});
+  setTimeout(nextQuestion,2000);
+}
+
+function selectAnswer(btn,chosen,correct){
+  if(answered)return;
+  answered=true; clearInterval(timerInterval);
+  document.querySelectorAll('.answer-btn').forEach(b=>b.disabled=true);
+  if(chosen===correct){
+    btn.classList.add('correct');
+    const q=gameQuestions[currentQ];
+    const tLimit = isTournament ? TOURNAMENT_ROUNDS[tournamentRound].timer : (selectedDiff==='mixed'?TIMER[q.d]:TIMER[selectedDiff]);
+    const pts=Math.max(10,timeLeft*Math.round(100/tLimit));
+    const scoringPlayer = players[gameMode==='multi'?currentPlayerIdx:0];
+    scores[scoringPlayer]+=pts;
+    tournamentCorrect++;
+    if(isTournament) playerCorrect[scoringPlayer]=(playerCorrect[scoringPlayer]||0)+1;
+  } else {
+    btn.classList.add('wrong'); lives--;
+    document.querySelectorAll('.answer-btn').forEach(b=>{if(b.textContent===correct)b.classList.add('reveal');});
+    wrongAnswers.push({q:gameQuestions[currentQ].q,correct,yours:chosen});
+  }
+  setTimeout(nextQuestion,1800);
+}
+
+// Per-player correct counts in tournament (multiplayer)
+let playerCorrect = {};
+
+function nextQuestion(){
+  if(gameMode==='multi') currentPlayerIdx=(currentPlayerIdx+1)%players.length;
+  currentQ++;
+  // In multiplayer, a full "round" is when all players have answered all questions
+  const totalAnswers = isTournament ? TOURNAMENT_QS * players.length : gameQuestions.length * players.length;
+  const questionsPerPlayer = isTournament ? TOURNAMENT_QS : gameQuestions.length;
+  // Check if round is done: currentQ counts answers given, one per player turn
+  if(lives<=0 || (gameMode==='multi' && isTournament && currentQ >= questionsPerPlayer * players.length)
+     || (gameMode!=='multi' && isTournament && currentQ >= questionsPerPlayer)
+     || (!isTournament && gameMode==='multi' && currentQ >= gameQuestions.length * players.length)
+     || (!isTournament && gameMode!=='multi' && currentQ >= gameQuestions.length)){
+    if(isTournament) handleTournamentRoundEnd();
+    else showResults();
+    return;
+  }
+  renderQuestion();
+}
+
+function handleTournamentRoundEnd(){
+  clearInterval(timerInterval);
+  const isLastRound = tournamentRound === TOURNAMENT_ROUNDS.length - 1;
+
+  if(gameMode==='multi'){
+    // Each player has their own score — check individually
+    const advancingPlayers = players.filter(p => (playerCorrect[p]||0) >= PASS_THRESHOLD);
+    const eliminatedPlayers = players.filter(p => (playerCorrect[p]||0) < PASS_THRESHOLD);
+    tournamentScore += Object.values(scores).reduce((a,b)=>a+b,0);
+
+    if(advancingPlayers.length === 0){
+      // All eliminated
+      showRoundResultMulti(advancingPlayers, eliminatedPlayers, false, isLastRound);
+    } else if(isLastRound){
+      showChampion(advancingPlayers);
+    } else {
+      // Advance those who passed — for simplicity all continue (advancing players shown)
+      players = advancingPlayers.length > 0 ? players : players; // keep all in, show who passed
+      tournamentRound++;
+      showRoundResultMulti(advancingPlayers, eliminatedPlayers, true, isLastRound);
+    }
+  } else {
+    // Solo
+    const passed = tournamentCorrect >= PASS_THRESHOLD;
+    tournamentScore += Object.values(scores).reduce((a,b)=>a+b,0);
+    if(passed && !isLastRound){
+      tournamentRound++;
+      showRoundResult(true);
+    } else if(passed && isLastRound){
+      showChampion([players[0]]);
+    } else {
+      showRoundResult(false);
+    }
+  }
+}
+
+function showRoundResultMulti(advancing, eliminated, someAdvanced, isLast){
+  showScreen('round-result-screen');
+  document.getElementById('rr-btn').style.display='none';
+  const advLines = advancing.map(p=>`${p}: ${playerCorrect[p]||0}/10 ✅`).join(', ');
+  const elimLines = eliminated.map(p=>`${p}: ${playerCorrect[p]||0}/10 ❌`).join(', ');
+  document.getElementById('rr-icon').textContent = someAdvanced ? '⚔️' : '❌';
+  document.getElementById('rr-title').textContent = someAdvanced
+    ? `Round over — ${advancing.length} advancing`
+    : 'Everyone eliminated!';
+  document.getElementById('rr-sub').textContent =
+    (advancing.length ? '✅ Advancing: '+advLines+'  ' : '') +
+    (eliminated.length ? '❌ Eliminated: '+elimLines : '');
+  document.getElementById('rr-total').textContent = `Total score: ${tournamentScore} pts`;
+  if(someAdvanced && !isLast){
+    document.getElementById('rr-btn').style.display='none';
+    setTimeout(()=>launchTournamentRound(), 3500);
+  } else {
+    document.getElementById('rr-btn').style.display='block';
+  }
+}
+
+function showRoundResult(passed){
+  showScreen('round-result-screen');
+  document.getElementById('rr-btn').style.display='none';
+  document.getElementById('rr-icon').textContent = passed ? '✅' : '❌';
+  document.getElementById('rr-title').textContent = passed
+    ? `${tournamentCorrect}/10 — You advance!`
+    : `${tournamentCorrect}/10 — Eliminated`;
+  document.getElementById('rr-sub').textContent = passed
+    ? `Moving to ${TOURNAMENT_ROUNDS[tournamentRound].label} in 3 seconds...`
+    : `You needed ${PASS_THRESHOLD}/10 to advance. Tournament over.`;
+  document.getElementById('rr-total').textContent = `Total score so far: ${tournamentScore} pts`;
+  if(passed){
+    setTimeout(()=>launchTournamentRound(), 3000);
+    document.getElementById('rr-btn').style.display='none';
+  } else {
+    document.getElementById('rr-btn').style.display='block';
+  }
+}
+
+function showChampion(winners){
+  showScreen('champion-screen');
+  const w = winners || players;
+  const champLabel = w.length > 1 ? '🏆 '+w.join(' & ') : '🏆 '+w[0];
+  document.getElementById('champ-name').textContent = champLabel;
+  document.getElementById('champ-score').textContent = tournamentScore + ' pts';
+  launchConfetti();
+}
+
+let confettiFrame = null;
+function launchConfetti(){
+  const canvas = document.getElementById('confetti-canvas');
+  const ctx = canvas.getContext('2d');
+  canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+  const pieces = Array.from({length:120},()=>({
+    x: Math.random()*canvas.width, y: Math.random()*canvas.height-canvas.height,
+    r: Math.random()*6+4, c: `hsl(${Math.random()*360},90%,60%)`,
+    speed: Math.random()*3+2, spin: Math.random()*0.2-0.1
+  }));
+
+  function draw(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    pieces.forEach(p=>{
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fillStyle=p.c; ctx.fill();
+      p.y+=p.speed; p.x+=p.spin;
+      if(p.y>canvas.height){p.y=-10;p.x=Math.random()*canvas.width;}
+    });
+    confettiFrame=requestAnimationFrame(draw);
+  }
+  draw();
+  setTimeout(()=>{cancelAnimationFrame(confettiFrame);confettiFrame=null;ctx.clearRect(0,0,canvas.width,canvas.height);},6000);
+}
+
+function showResults(){
+  clearInterval(timerInterval); showScreen('results-screen');
+  const el=document.getElementById('results-content');
+  const review=wrongAnswers.length>0?`<div class="answer-review"><p style="color:#aaa;font-size:0.85rem;margin-bottom:10px;">Missed questions</p>${wrongAnswers.map(w=>`<div class="review-item wrong-ans"><div class="review-q">${w.q}</div><div class="review-a">✓ ${w.correct}</div><div class="review-yours">✗ ${w.yours}</div></div>`).join('')}</div>`:'';
+  if(gameMode==='solo'){
+    el.innerHTML=`<div class="card" style="text-align:center"><div class="final-score">${scores[players[0]]}</div><div class="final-label">${wrongAnswers.length===0?'Perfect round! 🎉':wrongAnswers.length+' missed'}</div></div>${review}`;
+  } else {
+    const sorted=players.slice().sort((a,b)=>scores[b]-scores[a]);
+    const medals=['🥇','🥈','🥉'];
+    el.innerHTML=`<div class="card"><p style="color:#aaa;font-size:0.85rem;margin-bottom:12px;">Leaderboard</p><ul class="leaderboard">${sorted.map((p,i)=>`<li><span>${medals[i]||'  '} ${p}</span><span class="pts">${scores[p]} pts</span></li>`).join('')}</ul></div>${review}`;
+  }
+}
+
+function playAgain(){
+  currentQ=0;lives=3;scores={};players.forEach(p=>scores[p]=0);
+  currentPlayerIdx=0;wrongAnswers=[];
+  gameQuestions=shuffle(gameQuestions);
+  showScreen('game-screen');renderQuestion();
+}
+function togglePause(){
+  isPaused = !isPaused;
+  const overlay = document.getElementById('pause-overlay');
+  const btn = document.getElementById('pause-btn');
+  if(isPaused){
+    clearInterval(timerInterval);
+    overlay.classList.add('active');
+    btn.textContent = '▶ Resume';
+  } else {
+    overlay.classList.remove('active');
+    btn.textContent = '⏸ Pause';
+    // Resume timer from where it left off
+    const q = gameQuestions[currentQ];
+    const tLimit = isTournament ? TOURNAMENT_ROUNDS[tournamentRound].timer : (selectedDiff==='mixed'?TIMER[q.d]:TIMER[selectedDiff]);
+    const bar = document.getElementById('timer-bar');
+    clearInterval(timerInterval);
+    timerInterval = setInterval(()=>{
+      timeLeft--;
+      document.getElementById('timer-text').textContent = timeLeft;
+      bar.style.width = (timeLeft/tLimit*100)+'%';
+      if(timeLeft<=5) bar.style.background='#c0392b';
+      if(timeLeft<=0){clearInterval(timerInterval);if(!answered)timeUp();}
+    },1000);
+  }
+}
+function goHome(){
+  isPaused=false;
+  isTournament=false;
+  tournamentRound=0;
+  tournamentScore=0;
+  tournamentCorrect=0;
+  clearInterval(timerInterval);
+  document.getElementById('pause-overlay').classList.remove('active');
+  if(confettiFrame){cancelAnimationFrame(confettiFrame);confettiFrame=null;}
+  const canvas=document.getElementById('confetti-canvas');
+  if(canvas){canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);}
+  showScreen('setup-screen');
+}
+
+</script>
+</body>
+</html>
