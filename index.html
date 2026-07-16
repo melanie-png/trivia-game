@@ -1443,21 +1443,44 @@ async function readRoom(code) {
   } catch(e) { return null; }
 }
 
-async function writeRoom(code, data, sha, msg='update') {
-  const body = JSON.stringify({
-    message: msg,
-    content: btoa(unescape(encodeURIComponent(JSON.stringify(data)))),
-    ...(sha ? {sha} : {})
-  });
-  const r = await fetch(GH_API + code + '.json', {
-    method: 'PUT',
-    headers: {'Content-Type':'application/json', ...ghHeaders(true)},
-    body
-  });
-  if(!r.ok) { const e = await r.json(); throw new Error(e.message||'Write failed'); }
-  const d = await r.json();
-  roomFileSha = d.content.sha;
-  return d;
+async function writeRoom(code, data, sha, msg='update', retries=3) {
+  for(let attempt=0; attempt<retries; attempt++) {
+    const useSha = sha || roomFileSha;
+    const body = JSON.stringify({
+      message: msg,
+      content: btoa(unescape(encodeURIComponent(JSON.stringify(data)))),
+      ...(useSha ? {sha: useSha} : {})
+    });
+    const r = await fetch(GH_API + code + '.json', {
+      method: 'PUT',
+      headers: {'Content-Type':'application/json', ...ghHeaders(true)},
+      body
+    });
+    if(r.ok) {
+      const d = await r.json();
+      roomFileSha = d.content.sha;
+      return d;
+    }
+    const e = await r.json();
+    // SHA conflict — re-read to get latest SHA and retry
+    if((e.message||'').includes('is at') || r.status===409 || r.status===422) {
+      const fresh = await readRoom(code);
+      if(!fresh) throw new Error('Room disappeared during write');
+      // Merge our changes onto the fresh state
+      if(data.players) fresh.players = data.players;
+      if(data.status) fresh.status = data.status;
+      if(data.questions) fresh.questions = data.questions;
+      if(data.currentQ !== undefined) fresh.currentQ = data.currentQ;
+      if(data.questionStartedAt !== undefined) fresh.questionStartedAt = data.questionStartedAt;
+      fresh.updatedAt = Date.now();
+      data = fresh;
+      sha = roomFileSha;
+      await new Promise(res => setTimeout(res, 300 + Math.random()*400));
+      continue;
+    }
+    throw new Error(e.message||'Write failed');
+  }
+  throw new Error('Write failed after retries — room busy');
 }
 
 async function deleteRoom(code, sha) {
