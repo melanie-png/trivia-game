@@ -6,7 +6,7 @@
 <title>Trivia Game</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: 'Segoe UI', sans-serif; background: #1a1a2e; color: #eee; min-height: 100vh; display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 16px 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #1a1a2e; color: #eee; min-height: 100vh; display: flex; flex-direction: column; align-items: center; overflow-y: auto; padding: 16px 0 0; }
   .screen { display: none; width: 100%; max-width: 720px; padding: 24px; }
   .screen.active { display: block; }
   h1 { font-size: 2.2rem; color: #e94560; text-align: center; margin-bottom: 8px; }
@@ -1818,7 +1818,7 @@ function goHome(){
 </div>
 
 
-<footer style="text-align:center;padding:18px;font-size:0.75rem;color:#444;background:#070e1b;border-top:1px solid #0f3460;letter-spacing:0.5px;">
+<footer style="width:100%;text-align:center;padding:14px;font-size:0.72rem;color:#555;background:#070e1b;border-top:1px solid #0f3460;letter-spacing:0.5px;margin-top:24px;flex-shrink:0;">
   © 2026 Melanie Mizzi. All rights reserved.
 </footer>
 </body>
