@@ -969,12 +969,12 @@ function togglePause(){
   const btn = document.getElementById('pause-btn');
   if(isPaused){
     clearInterval(timerInterval);
-    overlay.classList.add('active');
-    btn.textContent = '▶ Resume';
+    if(overlay) overlay.classList.add('active');
+    if(btn) btn.textContent = '▶ Resume';
   } else {
-    overlay.classList.remove('active');
-    btn.textContent = '⏸ Pause';
-    // Resume timer from where it left off
+    if(overlay) overlay.classList.remove('active');
+    if(btn) btn.textContent = '⏸ Pause';
+    // Resume timer from where it left off (timeLeft preserved from when paused)
     const q = gameQuestions[currentQ];
     const tLimit = isTournament ? TOURNAMENT_ROUNDS[tournamentRound].timer : (selectedDiff==='mixed'?TIMER[q.d]:TIMER[selectedDiff]);
     const bar = document.getElementById('timer-bar');
@@ -982,8 +982,8 @@ function togglePause(){
     timerInterval = setInterval(()=>{
       timeLeft--;
       document.getElementById('timer-text').textContent = timeLeft;
-      bar.style.width = (timeLeft/tLimit*100)+'%';
-      if(timeLeft<=5) bar.style.background='#c0392b';
+      if(bar) bar.style.width = (timeLeft/tLimit*100)+'%';
+      if(timeLeft<=5 && bar) bar.style.background='#c0392b';
       if(timeLeft<=0){clearInterval(timerInterval);if(!answered)timeUp();}
     },1000);
   }
@@ -1003,5 +1003,15 @@ function goHome(){
 }
 
 </script>
+
+<div id="pause-overlay" class="pause-overlay">
+  <div class="pause-box">
+    <h2>⏸ Paused</h2>
+    <button class="btn" onclick="togglePause()" style="margin-bottom:12px;">▶ Resume</button>
+    <br>
+    <button class="btn secondary" onclick="goHome()">Back to Menu</button>
+  </div>
+</div>
+
 </body>
 </html>
