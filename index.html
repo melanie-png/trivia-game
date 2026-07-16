@@ -316,7 +316,7 @@ geography:[
   {q:"The Danube river flows through how many countries?",a:"10",opts:["10","8","12","6"],d:"medium"},
   {q:"Which is the largest desert in the world overall (including cold deserts)?",a:"Antarctic Desert",opts:["Antarctic Desert","Sahara","Arabian","Gobi"],d:"medium"},
   {q:"Which African country has the most pyramids?",a:"Sudan",opts:["Sudan","Egypt","Ethiopia","Libya"],d:"medium"},
-  {q:"Which country contains the most time zones?",a:"France",opts:["France","Russia","USA","China"],d:"medium"},
+  {q:"Which country officially spans the most time zones due to its overseas territories?",a:"France",opts:["France","Russia","USA","China"],d:"hard"},
   // HARD
   {q:"What percentage of Earth's freshwater is found in the Amazon basin?",a:"20%",opts:["20%","10%","30%","5%"],d:"hard"},
   {q:"Which country has the most UNESCO World Heritage Sites?",a:"Italy",opts:["Italy","China","Spain","France"],d:"hard"},
@@ -1000,6 +1000,9 @@ function goHome(){
     gameQuestions=[];
     currentQ=0;
     lives=3;
+    selectedDiff='mixed';
+    selectedCat='random';
+    gameMode='solo';
     clearInterval(timerInterval);
     timerInterval=null;
     const overlay=document.getElementById('pause-overlay');
@@ -1007,6 +1010,16 @@ function goHome(){
     if(confettiFrame){cancelAnimationFrame(confettiFrame);confettiFrame=null;}
     const canvas=document.getElementById('confetti-canvas');
     if(canvas){canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);}
+    // Reset UI buttons to default state
+    document.querySelectorAll('.diff-btn').forEach(b=>b.classList.remove('selected'));
+    const mixedBtn=document.querySelector('.diff-btn.mixed');
+    if(mixedBtn) mixedBtn.classList.add('selected');
+    document.querySelectorAll('.mode-btn').forEach(b=>b.classList.remove('selected'));
+    const soloBtn=document.querySelector('[data-mode="solo"]');
+    if(soloBtn) soloBtn.classList.add('selected');
+    document.querySelectorAll('.cat-btn').forEach(b=>b.classList.remove('selected'));
+    const randBtn=document.querySelector('[data-cat="random"]');
+    if(randBtn) randBtn.classList.add('selected');
   } catch(e){ console.error('goHome cleanup error:', e); }
   showScreen('setup-screen');
 }
