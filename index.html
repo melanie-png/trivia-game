@@ -49,12 +49,16 @@
   .question-text { font-size: 1.18rem; text-align: center; margin-bottom: 24px; line-height: 1.5; min-height: 56px; }
   .answers { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
   @media (max-width: 480px) { .answers { grid-template-columns: 1fr; } .game-header { gap: 6px; } .categories-grid { grid-template-columns: repeat(2, 1fr); } }
-  .answer-btn { padding: 15px; border-radius: 12px; border: 2px solid #0f3460; background: #0f3460; color: #eee; font-size: 0.92rem; cursor: pointer; transition: all 0.2s; text-align: left; line-height: 1.4; }
+  .answer-btn { padding: 15px; border-radius: 12px; border: 2px solid #0f3460; background: #0f3460; color: #eee; font-size: 0.92rem; cursor: pointer; transition: border-color 0.15s; text-align: left; line-height: 1.4; }
   .answer-btn:hover:not(:disabled) { border-color: #e94560; }
   .answer-btn.correct { background: #27ae60; border-color: #27ae60; color: #fff; }
   .answer-btn.wrong { background: #c0392b; border-color: #c0392b; color: #fff; }
   .answer-btn.reveal { background: #27ae60; border-color: #27ae60; color: #fff; }
   .answer-btn:disabled { cursor: default; }
+  .player-chip { background: #0f3460; border-radius: 8px; padding: 8px 16px; font-size: 0.85rem; color: #eee; }
+  .player-chip.answered { background: #27ae60; }
+  .og-player-chip { background: #0f3460; border-radius: 8px; padding: 6px 14px; font-size: 0.8rem; color: #eee; }
+  .og-player-chip.answered { background: #27ae60; }
   .lives { display: flex; gap: 5px; font-size: 1.2rem; }
   .pause-btn { background: #0f3460; border: 2px solid #e94560; color: #eee; border-radius: 8px; padding: 4px 14px; font-size: 0.82rem; cursor: pointer; }
   .pause-btn:hover { background: #e94560; }
@@ -106,7 +110,8 @@
     <div class="section-label">Mode</div>
     <div class="mode-btns">
       <button class="mode-btn selected" id="solo-btn" onclick="selectMode('solo')">👤 Solo</button>
-      <button class="mode-btn" id="multi-btn" onclick="selectMode('multi')">👥 Multiplayer</button>
+      <button class="mode-btn" id="multi-btn" onclick="selectMode('multi')">👥 Pass & Play</button>
+      <button class="mode-btn" id="online-btn" onclick="selectMode('online')">🌐 Online</button>
     </div>
     <div id="solo-setup">
       <label>Your name</label>
@@ -119,6 +124,19 @@
         <div class="player-row"><input type="text" placeholder="Player 2" value="Peter"><button class="remove-btn" onclick="removePlayer(this)">✕</button></div>
       </div>
       <button class="add-btn" onclick="addPlayer()">+ Add player</button>
+    </div>
+    <div id="online-setup" style="display:none;">
+      <label>Your name</label>
+      <input type="text" id="online-name" placeholder="Enter your name" value="">
+      <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;">
+        <button class="btn" onclick="hostOnlineGame()" style="flex:1;margin-top:0;background:#9b59b6;">🎮 Create Room</button>
+        <button class="btn" onclick="showJoinRoom()" style="flex:1;margin-top:0;background:#0f3460;">🔑 Join Room</button>
+      </div>
+      <div id="join-room-panel" style="display:none;margin-top:14px;">
+        <label>Room Code</label>
+        <input type="text" id="room-code-input" placeholder="Enter 6-letter code" style="text-transform:uppercase;letter-spacing:4px;text-align:center;font-size:1.2rem;" maxlength="6" oninput="this.value=this.value.toUpperCase()">
+        <button class="btn" onclick="joinOnlineGame()" style="margin-top:10px;background:#9b59b6;">Join Game</button>
+      </div>
     </div>
   </div>
 
@@ -214,6 +232,58 @@
     <div class="answers" id="answers"></div>
   </div>
 </div>
+<!-- LOBBY SCREEN -->
+<div class="screen" id="lobby-screen">
+  <div style="text-align:center;padding:40px 20px;">
+    <div style="font-size:0.85rem;color:#aaa;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">Room Code</div>
+    <div id="lobby-code" style="font-size:3.5rem;font-weight:900;letter-spacing:8px;color:#9b59b6;font-family:monospace;"></div>
+    <div style="color:#aaa;font-size:0.85rem;margin-top:6px;">Share this code with friends</div>
+    <div style="margin-top:28px;">
+      <div style="color:#aaa;font-size:0.85rem;margin-bottom:12px;">Players in room:</div>
+      <div id="lobby-players" style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;"></div>
+    </div>
+    <div id="lobby-waiting" style="color:#aaa;font-size:0.88rem;margin-top:20px;">Waiting for players to join…</div>
+    <button class="btn" id="start-online-btn" onclick="startOnlineGame()" style="display:none;margin-top:24px;background:#9b59b6;">Start Game →</button>
+    <button class="btn secondary" onclick="goHome()" style="margin-top:12px;">Cancel</button>
+  </div>
+</div>
+
+<!-- JOIN WAITING SCREEN -->
+<div class="screen" id="join-wait-screen">
+  <div style="text-align:center;padding:60px 20px;">
+    <div style="font-size:2.5rem;margin-bottom:12px;">⏳</div>
+    <h2 style="color:#eee;font-family:serif;">Waiting for host to start…</h2>
+    <div id="join-room-code" style="font-size:2rem;font-weight:900;letter-spacing:6px;color:#9b59b6;font-family:monospace;margin:16px 0;"></div>
+    <div style="color:#aaa;font-size:0.85rem;margin-bottom:20px;">Players in room:</div>
+    <div id="join-wait-players" style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;"></div>
+    <button class="btn secondary" onclick="goHome()" style="margin-top:28px;">Leave</button>
+  </div>
+</div>
+
+<!-- ONLINE GAME SCREEN -->
+<div class="screen" id="online-game-screen">
+  <div class="game-header">
+    <span class="category-tag" id="og-cat-label"></span>
+    <span class="diff-tag" id="og-diff-tag"></span>
+    <span class="progress" id="og-progress-label"></span>
+  </div>
+  <div id="og-scoreboard" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;"></div>
+  <div class="timer-text" id="og-timer-text">15</div>
+  <div class="timer-bar-wrap"><div class="timer-bar" id="og-timer-bar" style="width:100%"></div></div>
+  <div class="card">
+    <div class="question-text" id="og-question-text"></div>
+    <div class="answers" id="og-answers"></div>
+  </div>
+  <div id="og-waiting-msg" style="display:none;text-align:center;color:#aaa;margin-top:12px;font-size:0.88rem;">✓ Answered — waiting for others…</div>
+</div>
+
+<!-- ONLINE RESULTS SCREEN -->
+<div class="screen" id="online-results-screen">
+  <h1>Game Over!</h1>
+  <div id="online-results-content"></div>
+  <button class="btn" onclick="goHome()" style="margin-top:16px;">Back to Menu</button>
+</div>
+
 <!-- RESULTS SCREEN -->
 <div class="screen" id="results-screen">
   <h1>Round Complete!</h1>
@@ -976,8 +1046,10 @@ function selectMode(m) {
   gameMode = m;
   document.getElementById('solo-btn').classList.toggle('selected', m==='solo');
   document.getElementById('multi-btn').classList.toggle('selected', m==='multi');
+  document.getElementById('online-btn').classList.toggle('selected', m==='online');
   document.getElementById('solo-setup').style.display = m==='solo'?'':'none';
   document.getElementById('multi-setup').style.display = m==='multi'?'':'none';
+  document.getElementById('online-setup').style.display = m==='online'?'':'none';
 }
 function selectDiff(btn) {
   document.querySelectorAll('.diff-btn').forEach(b=>b.classList.remove('selected'));
@@ -1002,6 +1074,7 @@ function removePlayer(btn) {
 function shuffle(arr){return arr.sort(()=>Math.random()-0.5);}
 
 function startGame() {
+  if(gameMode==='online') { alert('Use the Create Room or Join Room buttons in the Online section.'); return; }
   isTournament = false;
   totalQ = parseInt(document.getElementById('num-questions').value)||10;
   initPlayers();
@@ -1130,6 +1203,12 @@ function timeUp(){
   document.querySelectorAll('.answer-btn').forEach(btn=>{btn.disabled=true;if(btn.textContent===q.a)btn.classList.add('reveal');});
   lives--;
   wrongAnswers.push({q:q.q,correct:q.a,yours:'(time up)'});
+  setTimeout(()=>{
+    const el=document.getElementById('answers'); if(el) el.innerHTML='';
+    document.getElementById('question-text').textContent='';
+    const bar=document.getElementById('timer-bar'); if(bar){bar.style.transition='none';bar.style.width='0%';}
+    document.getElementById('timer-text').textContent='';
+  }, 1600);
   setTimeout(nextQuestion,2000);
 }
 
@@ -1151,6 +1230,13 @@ function selectAnswer(btn,chosen,correct){
     document.querySelectorAll('.answer-btn').forEach(b=>{if(b.textContent===correct)b.classList.add('reveal');});
     wrongAnswers.push({q:gameQuestions[currentQ].q,correct,yours:chosen});
   }
+  // Clear screen before advancing so highlighted answers don't bleed into next question
+  setTimeout(()=>{
+    const el=document.getElementById('answers'); if(el) el.innerHTML='';
+    document.getElementById('question-text').textContent='';
+    const bar=document.getElementById('timer-bar'); if(bar){bar.style.transition='none';bar.style.width='0%';}
+    document.getElementById('timer-text').textContent='';
+  }, 1400);
   setTimeout(nextQuestion,1800);
 }
 
@@ -1329,6 +1415,230 @@ function togglePause(){
     },1000);
   }
 }
+// ── ONLINE MULTIPLAYER ──
+const ROOM_API = 'https://api.base44.com/api/apps/69e0d5b1a62a9bab40c37f8c/functions/triviaRoom';
+let roomCode = null, myName = null, isHost = false, pollInterval = null;
+let ogCurrentQ = -1, ogAnswered = false, ogTimerInterval = null;
+
+async function roomApi(params) {
+  try {
+    const r = await fetch(ROOM_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params)
+    });
+    return await r.json();
+  } catch(e) { return { success: false, error: e.message }; }
+}
+
+async function hostOnlineGame() {
+  const name = document.getElementById('online-name').value.trim();
+  if (!name) { alert('Enter your name first.'); return; }
+  myName = name; isHost = true;
+  const res = await roomApi({ action: 'create', hostName: name, settings: { diff: selectedDiff, cat: selectedCat, numQ: parseInt(document.getElementById('num-questions').value)||10 } });
+  if (!res.success) { alert('Could not create room: ' + res.error); return; }
+  roomCode = res.code;
+  showScreen('lobby-screen');
+  document.getElementById('lobby-code').textContent = roomCode;
+  startLobbyPoll();
+}
+
+function showJoinRoom() {
+  document.getElementById('join-room-panel').style.display = '';
+}
+
+async function joinOnlineGame() {
+  const name = document.getElementById('online-name').value.trim();
+  const code = document.getElementById('room-code-input').value.trim().toUpperCase();
+  if (!name) { alert('Enter your name first.'); return; }
+  if (code.length < 6) { alert('Enter the 6-letter room code.'); return; }
+  myName = name; isHost = false; roomCode = code;
+  const res = await roomApi({ action: 'join', code, playerName: name });
+  if (!res.success) { alert('Could not join: ' + res.error); return; }
+  showScreen('join-wait-screen');
+  document.getElementById('join-room-code').textContent = code;
+  renderJoinWaitPlayers(res.room.players);
+  startJoinPoll();
+}
+
+function renderLobbyPlayers(players) {
+  document.getElementById('lobby-players').innerHTML = players.map(p =>
+    `<div class="player-chip">${p.name}</div>`).join('');
+  const btn = document.getElementById('start-online-btn');
+  const waiting = document.getElementById('lobby-waiting');
+  if (players.length >= 2) {
+    btn.style.display = 'block';
+    waiting.textContent = players.length + ' players ready';
+  } else {
+    btn.style.display = 'none';
+    waiting.textContent = 'Waiting for at least 1 more player…';
+  }
+}
+
+function renderJoinWaitPlayers(players) {
+  document.getElementById('join-wait-players').innerHTML = players.map(p =>
+    `<div class="player-chip">${p.name}</div>`).join('');
+}
+
+function startLobbyPoll() {
+  clearInterval(pollInterval);
+  pollInterval = setInterval(async () => {
+    const res = await roomApi({ action: 'state', code: roomCode });
+    if (!res.success) return;
+    renderLobbyPlayers(res.room.players);
+    if (res.room.status === 'playing') {
+      clearInterval(pollInterval);
+      enterOnlineGame(res.room);
+    }
+  }, 1500);
+}
+
+function startJoinPoll() {
+  clearInterval(pollInterval);
+  pollInterval = setInterval(async () => {
+    const res = await roomApi({ action: 'state', code: roomCode });
+    if (!res.success) return;
+    renderJoinWaitPlayers(res.room.players);
+    if (res.room.status === 'playing') {
+      clearInterval(pollInterval);
+      enterOnlineGame(res.room);
+    }
+  }, 1500);
+}
+
+async function startOnlineGame() {
+  const numQ = parseInt(document.getElementById('num-questions').value)||10;
+  let pool = [];
+  const cats = selectedCat==='random'?Object.keys(QUESTIONS):[selectedCat];
+  cats.forEach(cat => {
+    QUESTIONS[cat].forEach(q => {
+      if(selectedDiff==='mixed'||q.d===selectedDiff) pool.push({...q,cat});
+    });
+  });
+  pool = shuffle(pool).slice(0, numQ);
+  const timerLimit = {easy:20,medium:15,hard:10,mixed:15};
+  const questions = pool.map(q => ({
+    q: q.q, a: q.a, opts: shuffle([...q.opts]), cat: q.cat, d: q.d,
+    timer: selectedDiff==='mixed' ? timerLimit[q.d] : timerLimit[selectedDiff]
+  }));
+  const res = await roomApi({ action: 'start', code: roomCode, questions });
+  if (!res.success) { alert('Could not start: ' + res.error); return; }
+  clearInterval(pollInterval);
+  enterOnlineGame(res.room);
+}
+
+function enterOnlineGame(room) {
+  showScreen('online-game-screen');
+  ogCurrentQ = -1;
+  ogAnswered = false;
+  renderOnlineQuestion(room);
+  startOnlineGamePoll();
+}
+
+function startOnlineGamePoll() {
+  clearInterval(pollInterval);
+  pollInterval = setInterval(async () => {
+    const res = await roomApi({ action: 'state', code: roomCode });
+    if (!res.success) return;
+    const room = res.room;
+    if (room.status === 'finished') {
+      clearInterval(pollInterval);
+      clearInterval(ogTimerInterval);
+      showOnlineResults(room);
+      return;
+    }
+    if (room.currentQ !== ogCurrentQ) {
+      ogCurrentQ = room.currentQ;
+      ogAnswered = false;
+      renderOnlineQuestion(room);
+    } else {
+      renderOnlineScoreboard(room.players);
+    }
+  }, 1000);
+}
+
+function renderOnlineQuestion(room) {
+  const q = room.question;
+  if (!q) return;
+  ogAnswered = false;
+  clearInterval(ogTimerInterval);
+
+  document.getElementById('og-cat-label').textContent = catName(q.cat);
+  const dt = document.getElementById('og-diff-tag');
+  dt.textContent = q.d.charAt(0).toUpperCase() + q.d.slice(1);
+  dt.className = 'diff-tag ' + q.d;
+  document.getElementById('og-progress-label').textContent = `Q ${room.currentQ+1} / ${room.totalQ}`;
+  document.getElementById('og-question-text').textContent = q.q;
+  document.getElementById('og-waiting-msg').style.display = 'none';
+
+  const opts = q.opts;
+  const answersEl = document.getElementById('og-answers');
+  answersEl.innerHTML = opts.map(opt =>
+    `<button class="answer-btn" onclick="submitOnlineAnswer('${opt.replace(/'/g,"\\'")}')">${opt}</button>`
+  ).join('');
+
+  renderOnlineScoreboard(room.players);
+
+  // Timer — sync with server questionStartedAt
+  const timerLimit = q.timer || 15;
+  const elapsed = room.questionStartedAt ? (Date.now() - room.questionStartedAt) / 1000 : 0;
+  let timeLeft = Math.max(0, timerLimit - elapsed);
+  const bar = document.getElementById('og-timer-bar');
+  const timerText = document.getElementById('og-timer-text');
+  bar.style.transition = 'none';
+  bar.style.width = (timeLeft / timerLimit * 100) + '%';
+  bar.style.background = '#e94560';
+  timerText.textContent = Math.ceil(timeLeft);
+
+  ogTimerInterval = setInterval(() => {
+    timeLeft -= 0.5;
+    timerText.textContent = Math.ceil(Math.max(0, timeLeft));
+    bar.style.width = (Math.max(0, timeLeft) / timerLimit * 100) + '%';
+    if (timeLeft <= 5) bar.style.background = '#c0392b';
+    if (timeLeft <= 0) {
+      clearInterval(ogTimerInterval);
+      if (!ogAnswered) {
+        // Time up — disable buttons
+        document.querySelectorAll('#og-answers .answer-btn').forEach(b => b.disabled = true);
+        document.getElementById('og-waiting-msg').style.display = 'block';
+        document.getElementById('og-waiting-msg').textContent = '⏱ Time up — waiting for others…';
+      }
+    }
+  }, 500);
+}
+
+async function submitOnlineAnswer(chosen) {
+  if (ogAnswered) return;
+  ogAnswered = true;
+  document.querySelectorAll('#og-answers .answer-btn').forEach(b => {
+    b.disabled = true;
+    if (b.textContent === chosen) b.classList.add('correct');
+  });
+  document.getElementById('og-waiting-msg').style.display = 'block';
+  document.getElementById('og-waiting-msg').textContent = '✓ Answered — waiting for others…';
+  await roomApi({ action: 'answer', code: roomCode, playerName: myName, answer: chosen });
+}
+
+function renderOnlineScoreboard(players) {
+  document.getElementById('og-scoreboard').innerHTML = players.map(p =>
+    `<div class="og-player-chip ${p.answered ? 'answered' : ''}">${p.name}: ${p.score}${p.answered ? ' ✓' : ''}</div>`
+  ).join('');
+}
+
+function showOnlineResults(room) {
+  showScreen('online-results-screen');
+  const sorted = [...room.players].sort((a,b) => b.score - a.score);
+  const medals = ['🥇','🥈','🥉'];
+  document.getElementById('online-results-content').innerHTML = `
+    <div class="card">
+      <p style="color:#aaa;font-size:0.85rem;margin-bottom:12px;">Final Scores</p>
+      <ul class="leaderboard">${sorted.map((p,i) =>
+        `<li><span>${medals[i]||'  '} ${p.name}</span><span class="pts">${p.score} pts</span></li>`
+      ).join('')}</ul>
+    </div>`;
+}
+
+
 function goHome(){
   try {
     isPaused=false;
@@ -1346,6 +1656,11 @@ function goHome(){
     gameMode='solo';
     clearInterval(timerInterval);
     timerInterval=null;
+    clearInterval(pollInterval);
+    pollInterval=null;
+    clearInterval(ogTimerInterval);
+    ogTimerInterval=null;
+    roomCode=null; myName=null; isHost=false;
     const overlay=document.getElementById('pause-overlay');
     if(overlay) overlay.classList.remove('active');
     if(confettiFrame){cancelAnimationFrame(confettiFrame);confettiFrame=null;}
