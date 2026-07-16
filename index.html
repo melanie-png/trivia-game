@@ -989,16 +989,25 @@ function togglePause(){
   }
 }
 function goHome(){
-  isPaused=false;
-  isTournament=false;
-  tournamentRound=0;
-  tournamentScore=0;
-  tournamentCorrect=0;
-  clearInterval(timerInterval);
-  document.getElementById('pause-overlay').classList.remove('active');
-  if(confettiFrame){cancelAnimationFrame(confettiFrame);confettiFrame=null;}
-  const canvas=document.getElementById('confetti-canvas');
-  if(canvas){canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);}
+  try {
+    isPaused=false;
+    isTournament=false;
+    tournamentRound=0;
+    tournamentScore=0;
+    tournamentCorrect=0;
+    answered=false;
+    players=[];
+    gameQuestions=[];
+    currentQ=0;
+    lives=3;
+    clearInterval(timerInterval);
+    timerInterval=null;
+    const overlay=document.getElementById('pause-overlay');
+    if(overlay) overlay.classList.remove('active');
+    if(confettiFrame){cancelAnimationFrame(confettiFrame);confettiFrame=null;}
+    const canvas=document.getElementById('confetti-canvas');
+    if(canvas){canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);}
+  } catch(e){ console.error('goHome cleanup error:', e); }
   showScreen('setup-screen');
 }
 
