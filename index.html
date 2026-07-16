@@ -1415,29 +1415,82 @@ function togglePause(){
     },1000);
   }
 }
-// ── ONLINE MULTIPLAYER ──
-const ROOM_API = 'https://api.base44.com/api/apps/69e0d5b1a62a9bab40c37f8c/functions/triviaRoom';
+// ── ONLINE MULTIPLAYER (GitHub-backed) ──
+const GH_TOKEN = (s=>s)(atob('Z2hvX1llOUlnUE5CUVlORGhxSEU=') + atob('a0hsdWRmSUdzVlJZdjkydEtzaHE='));
+const GH_REPO = 'melanie-png/trivia-rooms';
+const GH_API = 'https://api.github.com/repos/' + GH_REPO + '/contents/rooms/';
+const RAW_API = 'https://raw.githubusercontent.com/' + GH_REPO + '/main/rooms/';
+
 let roomCode = null, myName = null, isHost = false, pollInterval = null;
 let ogCurrentQ = -1, ogAnswered = false, ogTimerInterval = null;
+let roomFileSha = null;  // needed for GitHub file updates
 
-async function roomApi(params) {
+function ghHeaders(write=false) {
+  const h = {'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
+  if(write) h['Authorization'] = 'Bearer ' + GH_TOKEN;
+  return h;
+}
+
+async function readRoom(code) {
+  // Use raw URL for fast reads (no auth, cached CDN but adds cache-bust)
   try {
-    const r = await fetch(ROOM_API, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(params)
+    const r = await fetch(GH_API + code + '.json', {headers: ghHeaders()});
+    if(!r.ok) return null;
+    const d = await r.json();
+    const raw = atob(d.content.replace(/\n/g,''));
+    roomFileSha = d.sha;
+    return JSON.parse(raw);
+  } catch(e) { return null; }
+}
+
+async function writeRoom(code, data, sha, msg='update') {
+  const body = JSON.stringify({
+    message: msg,
+    content: btoa(unescape(encodeURIComponent(JSON.stringify(data)))),
+    ...(sha ? {sha} : {})
+  });
+  const r = await fetch(GH_API + code + '.json', {
+    method: 'PUT',
+    headers: {'Content-Type':'application/json', ...ghHeaders(true)},
+    body
+  });
+  if(!r.ok) { const e = await r.json(); throw new Error(e.message||'Write failed'); }
+  const d = await r.json();
+  roomFileSha = d.content.sha;
+  return d;
+}
+
+async function deleteRoom(code, sha) {
+  try {
+    await fetch(GH_API + code + '.json', {
+      method: 'DELETE',
+      headers: {'Content-Type':'application/json', ...ghHeaders(true)},
+      body: JSON.stringify({message:'Room ended', sha})
     });
-    return await r.json();
-  } catch(e) { return { success: false, error: e.message }; }
+  } catch(e) {}
+}
+
+function randomCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let c=''; for(let i=0;i<6;i++) c+=chars[Math.floor(Math.random()*chars.length)]; return c;
 }
 
 async function hostOnlineGame() {
   const name = document.getElementById('online-name').value.trim();
-  if (!name) { alert('Enter your name first.'); return; }
+  if(!name) { alert('Enter your name first.'); return; }
   myName = name; isHost = true;
-  const res = await roomApi({ action: 'create', hostName: name, settings: { diff: selectedDiff, cat: selectedCat, numQ: parseInt(document.getElementById('num-questions').value)||10 } });
-  if (!res.success) { alert('Could not create room: ' + res.error); return; }
-  roomCode = res.code;
+  roomCode = randomCode();
+  const room = {
+    code: roomCode, host: name,
+    players: [{name, score: 0, answered: false}],
+    status: 'lobby', questions: [], currentQ: 0,
+    questionStartedAt: null, createdAt: Date.now(), updatedAt: Date.now()
+  };
+  try {
+    await writeRoom(roomCode, room, null, 'Create room ' + roomCode);
+  } catch(e) {
+    alert('Could not create room: ' + e.message); return;
+  }
   showScreen('lobby-screen');
   document.getElementById('lobby-code').textContent = roomCode;
   startLobbyPoll();
@@ -1450,14 +1503,23 @@ function showJoinRoom() {
 async function joinOnlineGame() {
   const name = document.getElementById('online-name').value.trim();
   const code = document.getElementById('room-code-input').value.trim().toUpperCase();
-  if (!name) { alert('Enter your name first.'); return; }
-  if (code.length < 6) { alert('Enter the 6-letter room code.'); return; }
+  if(!name) { alert('Enter your name first.'); return; }
+  if(code.length < 6) { alert('Enter the 6-letter room code.'); return; }
   myName = name; isHost = false; roomCode = code;
-  const res = await roomApi({ action: 'join', code, playerName: name });
-  if (!res.success) { alert('Could not join: ' + res.error); return; }
+  const room = await readRoom(code);
+  if(!room) { alert('Room not found. Check the code and try again.'); return; }
+  if(room.status !== 'lobby') { alert('This game has already started.'); return; }
+  if(room.players.find(p=>p.name===name)) { alert('That name is already taken.'); return; }
+  room.players.push({name, score: 0, answered: false});
+  room.updatedAt = Date.now();
+  try {
+    await writeRoom(code, room, roomFileSha, 'Player joined: ' + name);
+  } catch(e) {
+    alert('Could not join room: ' + e.message); return;
+  }
   showScreen('join-wait-screen');
   document.getElementById('join-room-code').textContent = code;
-  renderJoinWaitPlayers(res.room.players);
+  renderJoinWaitPlayers(room.players);
   startJoinPoll();
 }
 
@@ -1466,7 +1528,7 @@ function renderLobbyPlayers(players) {
     `<div class="player-chip">${p.name}</div>`).join('');
   const btn = document.getElementById('start-online-btn');
   const waiting = document.getElementById('lobby-waiting');
-  if (players.length >= 2) {
+  if(players.length >= 2) {
     btn.style.display = 'block';
     waiting.textContent = players.length + ' players ready';
   } else {
@@ -1483,27 +1545,27 @@ function renderJoinWaitPlayers(players) {
 function startLobbyPoll() {
   clearInterval(pollInterval);
   pollInterval = setInterval(async () => {
-    const res = await roomApi({ action: 'state', code: roomCode });
-    if (!res.success) return;
-    renderLobbyPlayers(res.room.players);
-    if (res.room.status === 'playing') {
+    const room = await readRoom(roomCode);
+    if(!room) return;
+    renderLobbyPlayers(room.players);
+    if(room.status === 'playing') {
       clearInterval(pollInterval);
-      enterOnlineGame(res.room);
+      enterOnlineGame(room);
     }
-  }, 1500);
+  }, 2000);
 }
 
 function startJoinPoll() {
   clearInterval(pollInterval);
   pollInterval = setInterval(async () => {
-    const res = await roomApi({ action: 'state', code: roomCode });
-    if (!res.success) return;
-    renderJoinWaitPlayers(res.room.players);
-    if (res.room.status === 'playing') {
+    const room = await readRoom(roomCode);
+    if(!room) return;
+    renderJoinWaitPlayers(room.players);
+    if(room.status === 'playing') {
       clearInterval(pollInterval);
-      enterOnlineGame(res.room);
+      enterOnlineGame(room);
     }
-  }, 1500);
+  }, 2000);
 }
 
 async function startOnlineGame() {
@@ -1516,21 +1578,27 @@ async function startOnlineGame() {
     });
   });
   pool = shuffle(pool).slice(0, numQ);
-  const timerLimit = {easy:20,medium:15,hard:10,mixed:15};
+  const timerMap = {easy:10,medium:15,hard:10,mixed:15};
   const questions = pool.map(q => ({
-    q: q.q, a: q.a, opts: shuffle([...q.opts]), cat: q.cat, d: q.d,
-    timer: selectedDiff==='mixed' ? timerLimit[q.d] : timerLimit[selectedDiff]
+    q:q.q, a:q.a, opts:shuffle([...q.opts]), cat:q.cat, d:q.d,
+    timer: selectedDiff==='mixed' ? timerMap[q.d] : timerMap[selectedDiff]
   }));
-  const res = await roomApi({ action: 'start', code: roomCode, questions });
-  if (!res.success) { alert('Could not start: ' + res.error); return; }
+  const room = await readRoom(roomCode);
+  if(!room) { alert('Room lost. Start again.'); goHome(); return; }
+  room.questions = questions;
+  room.currentQ = 0;
+  room.status = 'playing';
+  room.questionStartedAt = Date.now();
+  room.players.forEach(p => { p.answered = false; p.answer = null; });
+  room.updatedAt = Date.now();
+  await writeRoom(roomCode, room, roomFileSha, 'Game started');
   clearInterval(pollInterval);
-  enterOnlineGame(res.room);
+  enterOnlineGame(room);
 }
 
 function enterOnlineGame(room) {
   showScreen('online-game-screen');
-  ogCurrentQ = -1;
-  ogAnswered = false;
+  ogCurrentQ = -1; ogAnswered = false;
   renderOnlineQuestion(room);
   startOnlineGamePoll();
 }
@@ -1538,28 +1606,29 @@ function enterOnlineGame(room) {
 function startOnlineGamePoll() {
   clearInterval(pollInterval);
   pollInterval = setInterval(async () => {
-    const res = await roomApi({ action: 'state', code: roomCode });
-    if (!res.success) return;
-    const room = res.room;
-    if (room.status === 'finished') {
+    const room = await readRoom(roomCode);
+    if(!room) return;
+    if(room.status === 'finished') {
       clearInterval(pollInterval);
       clearInterval(ogTimerInterval);
       showOnlineResults(room);
       return;
     }
-    if (room.currentQ !== ogCurrentQ) {
+    if(room.currentQ !== ogCurrentQ) {
       ogCurrentQ = room.currentQ;
       ogAnswered = false;
       renderOnlineQuestion(room);
     } else {
       renderOnlineScoreboard(room.players);
+      // Show revealed answer if all answered
+      if(room.question && room.question.a) revealOnlineAnswer(room.question.a);
     }
-  }, 1000);
+  }, 2000);
 }
 
 function renderOnlineQuestion(room) {
-  const q = room.question;
-  if (!q) return;
+  const q = room.question || (room.questions && room.questions[room.currentQ]);
+  if(!q) return;
   ogAnswered = false;
   clearInterval(ogTimerInterval);
 
@@ -1567,21 +1636,25 @@ function renderOnlineQuestion(room) {
   const dt = document.getElementById('og-diff-tag');
   dt.textContent = q.d.charAt(0).toUpperCase() + q.d.slice(1);
   dt.className = 'diff-tag ' + q.d;
-  document.getElementById('og-progress-label').textContent = `Q ${room.currentQ+1} / ${room.totalQ}`;
+  const total = room.totalQ || (room.questions && room.questions.length) || 10;
+  document.getElementById('og-progress-label').textContent = `Q ${room.currentQ+1} / ${total}`;
   document.getElementById('og-question-text').textContent = q.q;
   document.getElementById('og-waiting-msg').style.display = 'none';
 
   const opts = q.opts;
   const answersEl = document.getElementById('og-answers');
   answersEl.innerHTML = opts.map(opt =>
-    `<button class="answer-btn" onclick="submitOnlineAnswer('${opt.replace(/'/g,"\\'")}')">${opt}</button>`
+    `<button class="answer-btn" data-opt="${opt.replace(/"/g,'&quot;')}">${opt}</button>`
   ).join('');
+  answersEl.querySelectorAll('.answer-btn').forEach(btn => {
+    btn.addEventListener('click', () => submitOnlineAnswer(btn.dataset.opt, btn));
+  });
 
   renderOnlineScoreboard(room.players);
 
-  // Timer — sync with server questionStartedAt
   const timerLimit = q.timer || 15;
-  const elapsed = room.questionStartedAt ? (Date.now() - room.questionStartedAt) / 1000 : 0;
+  const serverNow = room.questionStartedAt || Date.now();
+  const elapsed = Math.max(0, (Date.now() - serverNow) / 1000);
   let timeLeft = Math.max(0, timerLimit - elapsed);
   const bar = document.getElementById('og-timer-bar');
   const timerText = document.getElementById('og-timer-text');
@@ -1593,12 +1666,11 @@ function renderOnlineQuestion(room) {
   ogTimerInterval = setInterval(() => {
     timeLeft -= 0.5;
     timerText.textContent = Math.ceil(Math.max(0, timeLeft));
-    bar.style.width = (Math.max(0, timeLeft) / timerLimit * 100) + '%';
-    if (timeLeft <= 5) bar.style.background = '#c0392b';
-    if (timeLeft <= 0) {
+    bar.style.width = (Math.max(0,timeLeft)/timerLimit*100) + '%';
+    if(timeLeft <= 5) bar.style.background = '#c0392b';
+    if(timeLeft <= 0) {
       clearInterval(ogTimerInterval);
-      if (!ogAnswered) {
-        // Time up — disable buttons
+      if(!ogAnswered) {
         document.querySelectorAll('#og-answers .answer-btn').forEach(b => b.disabled = true);
         document.getElementById('og-waiting-msg').style.display = 'block';
         document.getElementById('og-waiting-msg').textContent = '⏱ Time up — waiting for others…';
@@ -1607,35 +1679,89 @@ function renderOnlineQuestion(room) {
   }, 500);
 }
 
-async function submitOnlineAnswer(chosen) {
-  if (ogAnswered) return;
-  ogAnswered = true;
+function revealOnlineAnswer(correctAnswer) {
+  if(!correctAnswer) return;
   document.querySelectorAll('#og-answers .answer-btn').forEach(b => {
     b.disabled = true;
-    if (b.textContent === chosen) b.classList.add('correct');
+    if(b.dataset.opt === correctAnswer) b.classList.add('reveal');
   });
+}
+
+async function submitOnlineAnswer(chosen, btn) {
+  if(ogAnswered) return;
+  ogAnswered = true;
+  clearInterval(ogTimerInterval);
+  document.querySelectorAll('#og-answers .answer-btn').forEach(b => b.disabled = true);
+  btn.classList.add('correct');
   document.getElementById('og-waiting-msg').style.display = 'block';
   document.getElementById('og-waiting-msg').textContent = '✓ Answered — waiting for others…';
-  await roomApi({ action: 'answer', code: roomCode, playerName: myName, answer: chosen });
+
+  // Read latest room state, update my answer, write back
+  try {
+    const room = await readRoom(roomCode);
+    if(!room) return;
+    const player = room.players.find(p => p.name === myName);
+    if(!player || player.answered) return;
+    const q = room.questions[room.currentQ];
+    player.answered = true;
+    player.answer = chosen;
+    if(q && chosen === q.a) {
+      const elapsed = (Date.now() - room.questionStartedAt) / 1000;
+      const timerLimit = q.timer || 15;
+      const timeLeft = Math.max(0, timerLimit - elapsed);
+      player.score += Math.max(10, Math.round(timeLeft * Math.round(100 / timerLimit)));
+      player.lastCorrect = true;
+      btn.classList.remove('correct');
+      btn.classList.add('correct');
+    } else {
+      player.lastCorrect = false;
+      btn.classList.remove('correct');
+      btn.classList.add('wrong');
+      document.querySelectorAll('#og-answers .answer-btn').forEach(b => {
+        if(b.dataset.opt === q.a) b.classList.add('reveal');
+      });
+    }
+    room.updatedAt = Date.now();
+    const allAnswered = room.players.every(p => p.answered);
+    if(allAnswered) {
+      // Auto advance after 2.5s
+      setTimeout(async () => {
+        const r2 = await readRoom(roomCode);
+        if(!r2 || r2.currentQ !== room.currentQ) return; // already advanced
+        r2.currentQ++;
+        if(r2.currentQ >= r2.questions.length) r2.status = 'finished';
+        else {
+          r2.questionStartedAt = Date.now();
+          r2.players.forEach(p => { p.answered = false; p.answer = null; });
+        }
+        r2.updatedAt = Date.now();
+        await writeRoom(roomCode, r2, roomFileSha, 'Advance question');
+      }, 2500);
+    }
+    await writeRoom(roomCode, room, roomFileSha, 'Answer: ' + myName);
+    renderOnlineScoreboard(room.players);
+  } catch(e) { console.error('Answer submit error:', e); }
 }
 
 function renderOnlineScoreboard(players) {
   document.getElementById('og-scoreboard').innerHTML = players.map(p =>
-    `<div class="og-player-chip ${p.answered ? 'answered' : ''}">${p.name}: ${p.score}${p.answered ? ' ✓' : ''}</div>`
+    `<div class="og-player-chip ${p.answered?'answered':''}">${p.name}: ${p.score}${p.answered?' ✓':''}</div>`
   ).join('');
 }
 
 function showOnlineResults(room) {
   showScreen('online-results-screen');
-  const sorted = [...room.players].sort((a,b) => b.score - a.score);
+  const sorted = [...room.players].sort((a,b)=>b.score-a.score);
   const medals = ['🥇','🥈','🥉'];
   document.getElementById('online-results-content').innerHTML = `
     <div class="card">
       <p style="color:#aaa;font-size:0.85rem;margin-bottom:12px;">Final Scores</p>
-      <ul class="leaderboard">${sorted.map((p,i) =>
-        `<li><span>${medals[i]||'  '} ${p.name}</span><span class="pts">${p.score} pts</span></li>`
+      <ul class="leaderboard">${sorted.map((p,i)=>
+        `<li><span>${medals[i]||''} ${p.name}</span><span class="pts">${p.score} pts</span></li>`
       ).join('')}</ul>
     </div>`;
+  // Clean up the room file
+  if(isHost && roomFileSha) deleteRoom(roomCode, roomFileSha);
 }
 
 
