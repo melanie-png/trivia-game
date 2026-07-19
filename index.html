@@ -1631,10 +1631,16 @@ function renderOnlineQuestion(room) {
     if(timeLeft <= 5) bar.style.background = '#c0392b';
     if(timeLeft <= 0) {
       clearInterval(ogTimerInterval);
+      document.querySelectorAll('#og-answers .answer-btn').forEach(b => b.disabled = true);
       if(!ogAnswered) {
-        document.querySelectorAll('#og-answers .answer-btn').forEach(b => b.disabled = true);
         document.getElementById('og-waiting-msg').style.display = 'block';
         document.getElementById('og-waiting-msg').textContent = '⏱ Time up — waiting for others…';
+      }
+      // Host triggers advance after grace period (1.5s) so game never gets stuck
+      if(isHost) {
+        setTimeout(async () => {
+          try { await roomCall({action: 'next', code: roomCode}); } catch(e) {}
+        }, 1500);
       }
     }
   }, 500);
@@ -1670,6 +1676,12 @@ async function submitOnlineAnswer(chosen, btn) {
       }
     }
     renderOnlineScoreboard(room.players);
+    // If all players answered, host advances after 2.5s
+    if(isHost && room.players.length > 0 && room.players.every(p => p.answered)) {
+      setTimeout(async () => {
+        try { await roomCall({action: 'next', code: roomCode}); } catch(e) {}
+      }, 2500);
+    }
   } catch(e) { console.error('Answer submit error:', e); }
 }
 
@@ -1690,8 +1702,11 @@ function showOnlineResults(room) {
         `<li><span>${medals[i]||''} ${p.name}</span><span class="pts">${p.score} pts</span></li>`
       ).join('')}</ul>
     </div>`;
-  // End the room on the server
-  if(isHost) roomCall({action: 'end', code: roomCode}).catch(()=>{});
+  // End and clean up the room
+  if(isHost) {
+    roomCall({action: 'end', code: roomCode}).catch(()=>{});
+    setTimeout(() => roomCall({action: 'cleanup', code: roomCode}).catch(()=>{}), 3000);
+  }
 }
 
 function goHome(){
