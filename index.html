@@ -1559,11 +1559,18 @@ function enterOnlineGame(room) {
   startOnlineGamePoll();
 }
 
+let lastRoomUpdate = 0;
+
 function startOnlineGamePoll() {
   clearInterval(pollInterval);
   pollInterval = setInterval(async () => {
     const room = await readRoom(roomCode);
     if(!room) return;
+    // Skip re-render if nothing changed on the server
+    if(room.updatedAt === lastRoomUpdate && room.currentQ === ogCurrentQ) {
+      return;
+    }
+    lastRoomUpdate = room.updatedAt;
     if(room.status === 'finished') {
       clearInterval(pollInterval);
       clearInterval(ogTimerInterval);
@@ -1578,7 +1585,7 @@ function startOnlineGamePoll() {
       renderOnlineScoreboard(room.players);
       if(room.question && room.question.a) revealOnlineAnswer(room.question.a);
     }
-  }, 2000);
+  }, 600);
 }
 
 function renderOnlineQuestion(room) {
