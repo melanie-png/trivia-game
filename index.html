@@ -1436,19 +1436,42 @@ function ghHeaders(write=false) {
   return h;
 }
 
-async function readRoom(code) {
-  // Always use GitHub API with cache-bust to avoid stale reads
-  try {
-    const bust = '?t=' + Date.now();
-    const r = await fetch(GH_API + code + '.json' + bust, {
-      headers: {...ghHeaders(), 'Cache-Control': 'no-cache'}
-    });
-    if(!r.ok) return null;
-    const d = await r.json();
-    const raw = atob(d.content.replace(/\n/g,''));
-    roomFileSha = d.sha;
-    return JSON.parse(raw);
-  } catch(e) { return null; }
+async function readRoom(code, retries=3) {
+  // Read via raw.githubusercontent.com (propagates faster, no rate limits)
+  // Fall back to GH Contents API to also get the SHA for subsequent writes
+  for (let attempt = 0; attempt < retries; attempt++) {
+    try {
+      // Step 1: get the actual room data from raw (fast, no auth needed)
+      const bust = '?t=' + Date.now();
+      const rawR = await fetch(RAW_API + code + '.json' + bust, {cache:'no-store'});
+      if (!rawR.ok) {
+        // File doesn't exist yet — if retrying, wait and try again
+        if (attempt < retries - 1) {
+          await new Promise(res => setTimeout(res, 800));
+          continue;
+        }
+        return null;
+      }
+      const data = await rawR.json();
+
+      // Step 2: get the SHA from the Contents API (needed for writes)
+      const metaR = await fetch(GH_API + code + '.json', {
+        headers: {...ghHeaders(true), 'Cache-Control': 'no-cache'}
+      });
+      if (metaR.ok) {
+        const meta = await metaR.json();
+        roomFileSha = meta.sha;
+      }
+      return data;
+    } catch(e) {
+      if (attempt < retries - 1) {
+        await new Promise(res => setTimeout(res, 800));
+        continue;
+      }
+      return null;
+    }
+  }
+  return null;
 }
 
 async function writeRoom(code, data, sha, msg='update', retries=3) {
@@ -1537,8 +1560,9 @@ async function joinOnlineGame() {
   if(!name) { alert('Enter your name first.'); return; }
   if(code.length < 6) { alert('Enter the 6-letter room code.'); return; }
   myName = name; isHost = false; roomCode = code;
-  const room = await readRoom(code);
-  if(!room) { alert('Room not found. Check the code and try again.'); return; }
+  // Retry up to 5 times (4s total) to handle GitHub propagation delay after room creation
+  const room = await readRoom(code, 5);
+  if(!room) { alert('Room not found. Check the code and try again. (Rooms take a few seconds to appear — wait a moment and retry.)'); return; }
   if(room.status !== 'lobby') { alert('This game has already started.'); return; }
   if(room.players.find(p=>p.name===name)) { alert('That name is already taken.'); return; }
   room.players.push({name, score: 0, answered: false});
