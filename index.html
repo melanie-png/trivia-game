@@ -102,6 +102,25 @@
   #confetti-canvas { position:fixed; top:0; left:0; pointer-events:none; z-index:999; }
   .trophy { font-size: 5rem; margin-bottom: 12px; }
   footer { color: rgba(255,255,255,0.3); font-size: 0.78rem; text-align: center; padding: 20px; }
+
+  /* PASS THE DEVICE SCREEN */
+  #pass-screen { display:none; width:100%; max-width:720px; padding:24px; text-align:center; }
+  #pass-screen.active { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:70vh; }
+  .pass-avatar { width:100px; height:100px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:3rem; margin-bottom:20px; box-shadow:0 8px 30px rgba(0,0,0,0.4); animation:passPulse 2s ease-in-out infinite; }
+  @keyframes passPulse { 0%,100%{transform:scale(1);} 50%{transform:scale(1.06);} }
+  .pass-name { font-size:1.8rem; font-weight:800; margin-bottom:6px; }
+  .pass-instruction { color:rgba(255,255,255,0.5); font-size:0.95rem; margin-bottom:30px; }
+  .pass-ready-btn { padding:18px 50px; border-radius:50px; border:none; font-size:1.2rem; font-weight:700; cursor:pointer; transition:all 0.2s; color:#fff; }
+  .pass-ready-btn:hover { transform:translateY(-3px); box-shadow:0 8px 25px rgba(0,0,0,0.3); }
+  .pass-score-strip { display:flex; gap:12px; flex-wrap:wrap; justify-content:center; margin-top:24px; }
+  .pass-score-chip { padding:8px 16px; border-radius:20px; font-size:0.85rem; font-weight:600; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.1); }
+  .pass-score-chip .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; vertical-align:middle; }
+  .pass-score-chip.active { border-width:2px; }
+  /* AVATAR IN MULTIPLAYER BAR */
+  .player-avatar { width:32px; height:32px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:1rem; margin-right:6px; vertical-align:middle; }
+  .score-chip { display:flex; align-items:center; padding:6px 14px; border-radius:20px; font-size:0.85rem; font-weight:600; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.1); }
+  .score-chip.active { border-width:2px; }
+  .current-player-row { display:flex; align-items:center; gap:8px; justify-content:center; }
 </style>
 </head>
 <body>
@@ -287,6 +306,16 @@
   <h1>Game Over!</h1>
   <div id="online-results-content"></div>
   <button class="btn" onclick="goHome()" style="margin-top:16px;">Back to Menu</button>
+</div>
+
+
+<!-- PASS THE DEVICE SCREEN -->
+<div class="screen" id="pass-screen">
+  <div class="pass-avatar" id="pass-avatar"></div>
+  <div class="pass-name" id="pass-name"></div>
+  <div class="pass-instruction">Pass the device to this player</div>
+  <button class="pass-ready-btn" id="pass-ready-btn" onclick="continueAfterPass()">I'm Ready! 👋</button>
+  <div class="pass-score-strip" id="pass-score-strip"></div>
 </div>
 
 <!-- RESULTS SCREEN -->
@@ -1041,6 +1070,10 @@ let gameMode = 'solo', selectedCat = 'random', selectedDiff = 'mixed';
 let isTournament = false;
 let tournamentRound = 0, tournamentScore = 0, tournamentCorrect = 0;
 let players = [], currentPlayerIdx = 0, currentQ = 0, totalQ = 10;
+const PLAYER_COLOURS = ['#f72585','#4cc9f0','#fbb03b','#7209b7','#4cc964','#e94560','#f15bb5','#00bbf9'];
+const PLAYER_EMOJIS = ['🦊','🐧','🦁','🦉','🐸','🐺','🦄','🐬'];
+let playerColours = []; // per-player colour index
+let pendingRender = false; // true when pass screen is waiting for player to tap Ready
 let lives = 3, scores = {}, gameQuestions = [];
 let timerInterval = null, timeLeft = 15, answered = false, wrongAnswers = [], isPaused = false, pausedTimeLeft = 0;
 const TIMER = {easy:15, medium:15, hard:15, mixed:15};
@@ -1093,8 +1126,13 @@ function startGame() {
   });
   if(pool.length===0){alert('No questions for this filter!');return;}
   gameQuestions=shuffle(pool).slice(0,totalQ);
-  showScreen('game-screen');
-  renderQuestion();
+  if(gameMode==='multi'){
+    pendingRender=true;
+    showPassScreen();
+  } else {
+    showScreen('game-screen');
+    renderQuestion();
+  }
 }
 
 function startTournament() {
@@ -1115,6 +1153,7 @@ function initPlayers() {
   }
   scores={}; players.forEach(p=>scores[p]=0);
   currentPlayerIdx=0;
+  playerColours = players.map((_,i) => i % PLAYER_COLOURS.length);
 }
 
 function launchTournamentRound() {
@@ -1133,10 +1172,52 @@ function launchTournamentRound() {
   showScreen('round-intro-screen');
   document.getElementById('round-intro-title').textContent = round.emoji+' '+round.label;
   document.getElementById('round-intro-sub').textContent = `Score 7 or more to advance · ${round.timer}s per question`;
-  setTimeout(()=>{showScreen('game-screen'); renderQuestion();}, 2200);
+  setTimeout(()=>{
+    if(gameMode==='multi'){
+      pendingRender=true;
+      showPassScreen();
+    } else {
+      showScreen('game-screen'); renderQuestion();
+    }
+  }, 2200);
 }
 
 // ─── GAME ────────────────────────────────────────────────────────────────────
+
+function playerColour(idx) { return PLAYER_COLOURS[playerColours[idx] || 0]; }
+function playerEmoji(idx) { return PLAYER_EMOJIS[playerColours[idx] || 0]; }
+
+function showPassScreen() {
+  var idx = currentPlayerIdx;
+  var name = players[idx];
+  var col = playerColour(idx);
+  var emoji = playerEmoji(idx);
+  var avatar = document.getElementById('pass-avatar');
+  avatar.style.background = col;
+  avatar.style.border = '3px solid ' + col;
+  avatar.textContent = emoji;
+  document.getElementById('pass-name').textContent = name + "'s turn";
+  document.getElementById('pass-name').style.color = col;
+  var btn = document.getElementById('pass-ready-btn');
+  btn.style.background = col;
+  // Score strip
+  var strip = document.getElementById('pass-score-strip');
+  strip.innerHTML = players.map(function(p, i) {
+    var c = PLAYER_COLOURS[playerColours[i] || 0];
+    var isActive = i === idx;
+    return '<div class="pass-score-chip' + (isActive ? ' active' : '') + '" style="' + (isActive ? 'border-color:' + c : '') + '">' +
+      '<span class="dot" style="background:' + c + '"></span>' +
+      p + ': ' + (scores[p] || 0) + 'pts</div>';
+  }).join('');
+  showScreen('pass-screen');
+}
+
+function continueAfterPass() {
+  pendingRender = false;
+  showScreen('game-screen');
+  renderQuestion();
+}
+
 function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');}
 
 function renderQuestion() {
@@ -1167,8 +1248,17 @@ function renderQuestion() {
   const mpBar=document.getElementById('multiplayer-bar');
   if(gameMode==='multi'){
     mpBar.style.display='';
-    document.getElementById('current-player-label').textContent=`${players[currentPlayerIdx]}'s turn`;
-    document.getElementById('score-chips').innerHTML=players.map(p=>`<div class="score-chip">${p}: <span>${scores[p]}</span></div>`).join('');
+    var ci = currentPlayerIdx;
+    var col = playerColour(ci);
+    var emoji = playerEmoji(ci);
+    var avatarHtml = '<span class="player-avatar" style="background:'+col+'">'+emoji+'</span>';
+    document.getElementById('current-player-label').innerHTML='<span class="current-player-row">'+avatarHtml+'<span style="color:'+col+';font-weight:700;">'+players[ci]+'</span>\'s turn</span>';
+    document.getElementById('score-chips').innerHTML=players.map(function(p,i){
+      var c = playerColour(i);
+      var e = playerEmoji(i);
+      var active = i===ci;
+      return '<div class="score-chip'+(active?' active':'')+'" style="'+(active?'border-color:'+c:'')+'">'+'<span class="player-avatar" style="background:'+c+';width:22px;height:22px;font-size:0.7em;">'+e+'</span>'+p+': <span>'+(scores[p]||0)+'</span></div>';
+    }).join('');
   } else mpBar.style.display='none';
   document.getElementById('question-text').textContent=q.q;
   const opts=shuffle([...q.opts]);
@@ -1249,7 +1339,9 @@ function selectAnswer(btn,chosen,correct){
 let playerCorrect = {};
 
 function nextQuestion(){
-  if(gameMode==='multi') currentPlayerIdx=(currentPlayerIdx+1)%players.length;
+  if(gameMode==='multi'){
+    currentPlayerIdx=(currentPlayerIdx+1)%players.length;
+  }
   currentQ++;
   // In multiplayer, a full "round" is when all players have answered all questions
   const totalAnswers = isTournament ? TOURNAMENT_QS * players.length : gameQuestions.length * players.length;
@@ -1263,7 +1355,15 @@ function nextQuestion(){
     else showResults();
     return;
   }
-  renderQuestion();
+  if(gameMode==='multi' && !isTournament){
+    pendingRender = true;
+    showPassScreen();
+  } else if(gameMode==='multi' && isTournament){
+    pendingRender = true;
+    showPassScreen();
+  } else {
+    renderQuestion();
+  }
 }
 
 function handleTournamentRoundEnd(){
@@ -1385,7 +1485,13 @@ function showResults(){
   } else {
     const sorted=players.slice().sort((a,b)=>scores[b]-scores[a]);
     const medals=['🥇','🥈','🥉'];
-    el.innerHTML=`<div class="card"><p style="color:#aaa;font-size:0.85rem;margin-bottom:12px;">Leaderboard</p><ul class="leaderboard">${sorted.map((p,i)=>`<li><span>${medals[i]||'  '} ${p}</span><span class="pts">${scores[p]} pts</span></li>`).join('')}</ul></div>${review}`;
+    var playerIdx = players.indexOf(p => p);
+    el.innerHTML='<div class="card"><p style="color:#aaa;font-size:0.85rem;margin-bottom:12px;">Leaderboard</p><ul class="leaderboard">'+sorted.map(function(p,i){
+      var pi = players.indexOf(p);
+      var c = playerColour(pi);
+      var e = playerEmoji(pi);
+      return '<li><span>'+(medals[i]||'  ')+'<span class="player-avatar" style="background:'+c+';width:28px;height:28px;font-size:0.85em;margin:0 6px;">'+e+'</span>'+p+'</span><span class="pts">'+scores[p]+' pts</span></li>';
+    }).join('')+'</ul></div>'+review;
   }
 }
 
@@ -1393,7 +1499,12 @@ function playAgain(){
   currentQ=0;lives=3;scores={};players.forEach(p=>scores[p]=0);
   currentPlayerIdx=0;wrongAnswers=[];
   gameQuestions=shuffle(gameQuestions);
-  showScreen('game-screen');renderQuestion();
+  if(gameMode==='multi'){
+    pendingRender=true;
+    showPassScreen();
+  } else {
+    showScreen('game-screen');renderQuestion();
+  }
 }
 function togglePause(){
   isPaused = !isPaused;
