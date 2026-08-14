@@ -148,6 +148,7 @@
         <div class="player-row"><input type="text" placeholder="Player 2" value="Peter"><button class="remove-btn" onclick="removePlayer(this)">✕</button></div>
       </div>
       <button class="add-btn" onclick="addPlayer()">+ Add player</button>
+      <p style="color:rgba(255,255,255,0.4);font-size:0.75rem;margin-top:6px;">2–5 players</p>
     </div>
     <div id="online-setup" style="display:none;">
       <label>Your name</label>
@@ -1087,6 +1088,7 @@ function selectMode(m) {
   document.getElementById('online-btn').classList.toggle('selected', m==='online');
   document.getElementById('solo-setup').style.display = m==='solo'?'':'none';
   document.getElementById('multi-setup').style.display = m==='multi'?'':'none';
+  if(m==='multi') updateAddPlayerBtn();
   document.getElementById('online-setup').style.display = m==='online'?'':'none';
 }
 function selectDiff(btn) {
@@ -1101,13 +1103,22 @@ function selectCat(btn) {
 }
 function addPlayer() {
   const list = document.getElementById('player-list');
+  if(list.children.length>=5){ return; }
   const div = document.createElement('div'); div.className='player-row';
   div.innerHTML=`<input type="text" placeholder="Player ${list.children.length+1}"><button class="remove-btn" onclick="removePlayer(this)">✕</button>`;
   list.appendChild(div);
+  updateAddPlayerBtn();
 }
 function removePlayer(btn) {
   const list=document.getElementById('player-list');
   if(list.children.length>2) btn.parentElement.remove();
+  updateAddPlayerBtn();
+}
+function updateAddPlayerBtn(){
+  const list=document.getElementById('player-list');
+  const btn=document.querySelector('.add-btn');
+  if(list.children.length>=5){ btn.style.opacity='0.4'; btn.style.pointerEvents='none'; btn.textContent='Max 5 players'; }
+  else { btn.style.opacity=''; btn.style.pointerEvents=''; btn.textContent='+ Add player'; }
 }
 function shuffle(arr){return arr.sort(()=>Math.random()-0.5);}
 
